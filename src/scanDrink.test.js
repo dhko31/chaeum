@@ -16,7 +16,8 @@ assert.strictEqual(form.sugar.kind, 'exact')
 assert.strictEqual(form.sugar.value, '0')
 assert.strictEqual(form.caffeine.value, '300')
 
-const created = drinkFromConfirmedScan(form, form, 'scan-1')
+assert.strictEqual(drinkFromConfirmedScan(form, form, 'scan-1').error != null, true)
+const created = drinkFromConfirmedScan(form, form, 'scan-1', true)
 assert.strictEqual(created.error, undefined)
 assert.strictEqual(created.drink.servingMl, 1000)
 assert.strictEqual(created.drink.nutritionBasis, 'per100')
@@ -32,7 +33,7 @@ const editedForm = {
   ...form,
   sugar: { kind: 'exact', value: '1.5', lessThan: '' },
 }
-const edited = drinkFromConfirmedScan(editedForm, form, 'scan-2')
+const edited = drinkFromConfirmedScan(editedForm, form, 'scan-2', true)
 assert.strictEqual(edited.drink.sugarG, 15)
 assert.strictEqual(edited.drink.nutrientSources.sugarG.reliability, 'user')
 assert.strictEqual(edited.drink.nutrientSources.caffeineMg.reliability, 'label')
@@ -44,7 +45,7 @@ const servingParsed = parseLabelText(`매일두유 99.9 플레인 저당두유
 단백질 9.5 g
 당류 2 g
 카페인 불검출`)
-const servingDrink = drinkFromConfirmedScan(formFromParsed(servingParsed), formFromParsed(servingParsed), 'scan-3').drink
+const servingDrink = drinkFromConfirmedScan(formFromParsed(servingParsed), formFromParsed(servingParsed), 'scan-3', true).drink
 assert.strictEqual(servingDrink.servingMl, 200)
 assert.strictEqual(servingDrink.volumeMl, 950)
 assert.strictEqual(servingDrink.proteinG, 9.5)

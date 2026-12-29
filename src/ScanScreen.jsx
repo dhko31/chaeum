@@ -122,7 +122,7 @@ export default function ScanScreen({ onSave, onPreview, onCompare }) {
   }
 
   function buildDrink() {
-    return drinkFromConfirmedScan(form, parsedForm)
+    return drinkFromConfirmedScan(form, parsedForm, undefined, confirmed)
   }
 
   function saveDrink() {

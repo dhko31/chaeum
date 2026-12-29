@@ -134,7 +134,8 @@ export function readScanForm(form) {
   }
 }
 
-export function drinkFromConfirmedScan(form, parsedForm = emptyScanForm(), id = crypto.randomUUID()) {
+export function drinkFromConfirmedScan(form, parsedForm = emptyScanForm(), id = crypto.randomUUID(), confirmed = false) {
+  if (!confirmed) return { error: '사진과 인식 결과를 확인한 뒤에만 저장할 수 있어요.' }
   const { error, drink } = readScanForm(form)
   if (error) return { error }
   const servingMl = drink.servingMl

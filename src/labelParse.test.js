@@ -154,4 +154,51 @@ assert.strictEqual(tiltedOcr.protein.fact.kind, 'missing')
 assert.strictEqual(tiltedOcr.sugar.fact.kind, 'missing')
 assert.strictEqual(tiltedOcr.caffeine.fact.kind, 'missing')
 
+const failedOcr = parseLabelText('')
+assert.strictEqual(failedOcr.name, null)
+assert.strictEqual(failedOcr.volumeMl, null)
+assert.strictEqual(failedOcr.servingMl, null)
+assert.strictEqual(failedOcr.protein.fact.kind, 'missing')
+assert.strictEqual(failedOcr.sugar.fact.kind, 'missing')
+assert.strictEqual(failedOcr.caffeine.fact.kind, 'missing')
+assert.strictEqual(failedOcr.protein.fact.value, null)
+assert.strictEqual(failedOcr.sugar.fact.value, null)
+assert.strictEqual(failedOcr.caffeine.fact.value, null)
+
+const decimalLoss = parseLabelText(`테스트 음료
+총 내용량 190 mL
+1회 제공량 190 mL
+단백질 9.5 8
+당류 18 8
+카페인 75 8`)
+assert.strictEqual(decimalLoss.protein.fact.kind, 'missing')
+assert.strictEqual(decimalLoss.sugar.fact.kind, 'missing')
+assert.strictEqual(decimalLoss.caffeine.fact.kind, 'missing')
+assert.notStrictEqual(decimalLoss.protein.fact.value, 9.5)
+assert.notStrictEqual(decimalLoss.sugar.fact.value, 1.8)
+assert.notStrictEqual(decimalLoss.sugar.fact.value, 18)
+assert.strictEqual(decimalLoss.protein.status, 'unrecognized')
+assert.strictEqual(decimalLoss.sugar.status, 'unrecognized')
+
+const droppedDecimal = parseLabelText(`테스트 음료
+단백질 18 미만
+당류 08
+당류 28`)
+assert.strictEqual(droppedDecimal.protein.fact.kind, 'missing')
+assert.notStrictEqual(droppedDecimal.protein.fact.lessThan, 1)
+assert.strictEqual(droppedDecimal.sugar.fact.kind, 'missing')
+assert.notStrictEqual(droppedDecimal.sugar.fact.value, 0)
+assert.notStrictEqual(droppedDecimal.sugar.fact.value, 2)
+
+const unitError = parseLabelText(`테스트 음료
+단백질 9 8
+당류 4 mg
+카페인 80 g
+총 내용량 190 8`)
+assert.strictEqual(unitError.protein.fact.kind, 'missing')
+assert.strictEqual(unitError.sugar.fact.kind, 'missing')
+assert.strictEqual(unitError.caffeine.fact.kind, 'missing')
+assert.strictEqual(unitError.volumeMl, null)
+assert.strictEqual(unitError.protein.status, 'unrecognized')
+
 console.log('labelParse tests passed')
