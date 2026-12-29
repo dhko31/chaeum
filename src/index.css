@@ -68,7 +68,7 @@ fieldset input { width: 18px; height: 18px; accent-color: #1e6b52; }
   right: 0;
   bottom: 0;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   max-width: 430px;
   margin: 0 auto;
   padding: 10px 8px calc(10px + env(safe-area-inset-bottom));

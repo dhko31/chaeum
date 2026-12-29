@@ -9,14 +9,12 @@ import PreviewSheet from './PreviewSheet.jsx'
 import CompareScreen from './CompareScreen.jsx'
 import CatalogScreen from './CatalogScreen.jsx'
 
-// 내 설정: 나중에 온보딩 화면에서 입력받는다. bedtimeMin 0 = 밤 12시 취침
-const PROFILE = { proteinGoalG: 65, bedtimeMin: 0, timeAlerts: true, pregnant: false }
+// 사용자 설정이 없으면 개인 목표나 취침 시각을 가정하지 않는다.
+const PROFILE = { proteinGoalG: null, bedtimeMin: null, timeAlerts: false, pregnant: false }
 
 const NAV = [
   { id: 'home', label: '홈', href: '#home' },
   { id: 'drinks', label: '음료 추가', href: '#drinks' },
-  { id: 'routine', label: '루틴' },
-  { id: 'report', label: '리포트' },
 ]
 
 function gaugePercent(ratio) {
@@ -53,7 +51,7 @@ function Gauge({ title, value, goal, unit, ratio, kind, note }) {
     <div className="gauge">
       <div className="row">
         <h2>{title}</h2>
-        <span className="value">{value}{unit} <small>/ {goal}{unit}</small></span>
+        <span className="value">{value}{unit}{goal != null ? <> <small>/ {goal}{unit}</small></> : null}</span>
       </div>
       <div className="track" role="progressbar" aria-label={title}
         aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(percent)}>
@@ -242,7 +240,9 @@ export default function App() {
         <section className="card">
           <Gauge title="단백질 · 채우기" value={summary.proteinG} goal={PROFILE.proteinGoalG} unit="g"
             ratio={summary.proteinRatio} kind="protein"
-            note="하루 권장섭취량 기준 · 식사로 먹은 단백질은 빠져 있어요" />
+            note={PROFILE.proteinGoalG
+              ? '입력한 단백질 목표 기준 · 식사로 먹은 단백질은 빠져 있어요'
+              : '확인된 음료 단백질 합계입니다. 개인 목표는 아직 설정하지 않았어요.'} />
           <Gauge title="카페인 · 넘지 않기" value={summary.caffeineMg} goal={summary.caffeineLimitMg} unit="mg"
             ratio={summary.caffeineRatio} kind={summary.overLimit ? 'over' : 'caffeine'}
             note={caffeineNote} />
@@ -312,7 +312,7 @@ export default function App() {
               </li>
             ))}
           </ul>
-          {summary.lateCaffeineCount > 0 && (
+          {PROFILE.bedtimeMin != null && summary.lateCaffeineCount > 0 && (
             <p className="alert" role="status">
               {fmtTime(cutoffMinutes(PROFILE.bedtimeMin))} 이후에 마신 카페인이 있어요. 오늘 밤 잠들기 어려울 수 있어요.
             </p>
@@ -328,8 +328,9 @@ export default function App() {
       <nav className="tabbar" aria-label="주요 화면">
         {NAV.map((item) => (
           item.href ? (
-            <a key={item.id} href={item.href} className={item.id === 'home' ? 'tab active' : 'tab'}
-              aria-current={item.id === 'home' ? 'page' : undefined}>
+            <a key={item.id} href={item.href}
+              className={(item.id === 'home' && hash !== '#drinks' && hash !== '#catalog' && hash !== '#compare') || (item.id === 'drinks' && (hash === '#drinks' || hash === '#catalog')) ? 'tab active' : 'tab'}
+              aria-current={((item.id === 'home' && hash !== '#drinks' && hash !== '#catalog' && hash !== '#compare') || (item.id === 'drinks' && (hash === '#drinks' || hash === '#catalog'))) ? 'page' : undefined}>
               {item.label}
             </a>
           ) : (

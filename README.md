@@ -1,16 +1,38 @@
-# React + Vite
+# 채움
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+채움은 마신 음료의 단백질, 카페인, 총당류를 기록하고, 마시기 전에 같은 기준으로 비교하는 웹 앱입니다. 확인된 정보만 계산하며, 추천이나 순위는 만들지 않습니다.
 
-Currently, two official plugins are available:
+## 할 수 있는 일
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- 홈에서 오늘 기록을 보고, 내 음료를 원탭으로 남깁니다.
+- 미리보기에서 섭취량을 고른 뒤 기록합니다. 기록하기 전에는 오늘 합계가 바뀌지 않습니다.
+- 두 음료를 실제 섭취량, 제품 표시 제공량, 동일 용량 기준으로 비교합니다.
+- 공식 제품 카탈로그에서 내 음료를 찾아 추가합니다.
+- 정확한 숫자, 미입력, 불검출, 특정 값 미만을 구분해 보여 줍니다.
 
-## React Compiler
+## 저장과 개인정보
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+기록과 내 음료는 이 브라우저의 로컬 저장소에만 남습니다. 로그인, 외부 서버 전송, 주문, 결제, 광고는 없습니다.
 
-## Expanding the Oxlint configuration
+## 실행
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+Node.js가 필요합니다.
+
+```bash
+npm install
+npm run dev
+```
+
+브라우저에서 안내된 로컬 주소를 엽니다.
+
+## 확인
+
+```bash
+npm run lint
+npm test
+npm run build
+```
+
+## 제품 원칙
+
+자세한 기준은 `PRODUCT_PRINCIPLES.md`를 봅니다. 원본 소스와 GitHub Pages 분리 방안은 `DEPLOY.md`를 봅니다.
