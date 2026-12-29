@@ -1,8 +1,7 @@
 import { useMemo, useState } from 'react'
-import { intakeAmountText } from './amountText.js'
 import { compareByVolume, compareDrinkChoices, intakeFromDrink, parsePositiveMl, portionFromMl, remainingIntake } from './chaeum_core.js'
-import { factText, scaleFact } from './nutrientFact.js'
-import { nutrientSourceText, sourceText } from './reliability.js'
+import { displayAmount, factText, scaleFact } from './nutrientFact.js'
+import { CompareBars, ExpectedStack, NutrientChips, ProductDetails } from './NutrientViz.jsx'
 
 const PORTIONS = [
   { value: 0.5, label: '반 잔' },
@@ -11,15 +10,15 @@ const PORTIONS = [
 ]
 
 const BASES = [
-  { id: 'intake', label: '실제 섭취량 기준' },
-  { id: 'labeled', label: '제품 표시 제공량 기준' },
-  { id: 'volume', label: '동일 용량 기준' },
+  { id: 'intake', label: '실제 섭취량' },
+  { id: 'labeled', label: '표시 제공량' },
+  { id: 'volume', label: '동일 용량' },
 ]
 
 function nutrientText(drink, key, unit, portion, fallback) {
   const fact = drink?.nutrientFacts?.[key]
   if (fact) return factText(scaleFact(fact, portion), unit)
-  return fallback == null ? '미입력' : `${fallback}${unit}`
+  return fallback == null ? '미입력' : `${displayAmount(fallback)}${unit}`
 }
 
 function deltaText(item, unit, leftFact, rightFact) {
@@ -35,7 +34,7 @@ function deltaText(item, unit, leftFact, rightFact) {
 
 function choiceLabel(drink, portion, side) {
   const intake = intakeFromDrink(drink, portion)
-  const amount = intake.drankMl == null ? `${portion}잔` : `${intake.drankMl}mL`
+  const amount = intake.drankMl == null ? `${portion}잔` : `${displayAmount(intake.drankMl)}mL`
   return `${side} · ${drink.name} · ${amount}`
 }
 
@@ -62,17 +61,14 @@ function PortionPicker({ drink, portion, onPortion, label, locked }) {
   return (
     <div className="compare-side">
       <h2>{label}</h2>
-      <p className="note">{intakeAmountText(drink, portion)}{drink.sample && ' · 예시'}</p>
+      <strong>{drink.name}{drink.sample && ' · 예시'}</strong>
+      <NutrientChips drink={drink} portion={portion} compact />
       {drink.servingMl ? (
-        <p className="note">한 잔 기준 {drink.servingMl}mL · 지금 선택 {intake.drankMl}mL</p>
+        <p className="note">한 잔 {drink.servingMl}mL · 선택 {intake.drankMl}mL</p>
       ) : (
         <p className="note">용량이 없어 잔 비율로만 비교합니다.</p>
       )}
-      {drink.volumeMl && <p className="note">총내용량 {drink.volumeMl}mL{drink.nutritionBasisMl ? ` · 영양성분 기준 ${drink.nutritionBasisMl}mL` : ''}</p>}
-      <p className="note">비교 근거 · {sourceText(drink.source)}</p>
-      <p className="note">단백질 {nutrientSourceText(drink, 'proteinG')}</p>
-      <p className="note">카페인 {nutrientSourceText(drink, 'caffeineMg')}</p>
-      <p className="note">총당류 {nutrientSourceText(drink, 'sugarG')}</p>
+      <ProductDetails drink={drink} />
       {!locked && (
         <>
           <div className="portions" role="group" aria-label={`${label} 섭취량`}>
@@ -145,7 +141,7 @@ export default function CompareScreen({ drinks, entries, profile, onRecord }) {
             {drinks.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
           </select>
         </label>
-        <div className="catalog-filters" role="group" aria-label="비교 기준">
+        <div className="basis-switch" role="group" aria-label="비교 기준">
           {BASES.map((item) => (
             <button key={item.id} type="button"
               className={basis === item.id ? 'portion active' : 'portion'}
@@ -182,78 +178,51 @@ export default function CompareScreen({ drinks, entries, profile, onRecord }) {
           <section className="card">
             <h2>같은 기준의 차이</h2>
             <p className="note">{basisLabel}으로 비교합니다. 두 번째에서 첫 번째를 뺀 차이입니다. 미확인 성분은 임의로 계산하지 않습니다.</p>
-            <table className="compare-table">
-              <thead>
-                <tr>
-                  <th>항목</th>
-                  <th>{leftTitle}</th>
-                  <th>{rightTitle}</th>
-                  <th>차이</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <th>실제 섭취량</th>
-                  <td>{result.nutrients.left.drankMl == null ? '용량 미입력' : `${Math.round(result.nutrients.left.drankMl * 10) / 10}mL`}</td>
-                  <td>{result.nutrients.right.drankMl == null ? '용량 미입력' : `${Math.round(result.nutrients.right.drankMl * 10) / 10}mL`}</td>
-                  <td>{result.nutrients.left.drankMl == null || result.nutrients.right.drankMl == null
-                    ? '비교 불가'
-                    : `${Math.round((result.nutrients.right.drankMl - result.nutrients.left.drankMl) * 10) / 10}mL`}</td>
-                </tr>
-                <tr>
-                  <th>단백질</th>
-                  <td>{nutrientText(left, 'proteinG', 'g', effectiveLeft, result.nutrients.left.proteinG)}</td>
-                  <td>{nutrientText(right, 'proteinG', 'g', effectiveRight, result.nutrients.right.proteinG)}</td>
-                  <td>{deltaText(result.nutrients.protein, 'g', left.nutrientFacts?.proteinG, right.nutrientFacts?.proteinG)}</td>
-                </tr>
-                <tr>
-                  <th>카페인</th>
-                  <td>{nutrientText(left, 'caffeineMg', 'mg', effectiveLeft, result.nutrients.left.caffeineMg)}</td>
-                  <td>{nutrientText(right, 'caffeineMg', 'mg', effectiveRight, result.nutrients.right.caffeineMg)}</td>
-                  <td>{deltaText(result.nutrients.caffeine, 'mg', left.nutrientFacts?.caffeineMg, right.nutrientFacts?.caffeineMg)}</td>
-                </tr>
-                <tr>
-                  <th>총당류</th>
-                  <td>{nutrientText(left, 'sugarG', 'g', effectiveLeft, result.nutrients.left.sugarG)}</td>
-                  <td>{nutrientText(right, 'sugarG', 'g', effectiveRight, result.nutrients.right.sugarG)}</td>
-                  <td>{deltaText(result.nutrients.sugar, 'g', left.nutrientFacts?.sugarG, right.nutrientFacts?.sugarG)}</td>
-                </tr>
-              </tbody>
-            </table>
+            <p className="note">실제 섭취량 {result.nutrients.left.drankMl == null ? '용량 미입력' : `${displayAmount(result.nutrients.left.drankMl)}mL`} · {result.nutrients.right.drankMl == null ? '용량 미입력' : `${displayAmount(result.nutrients.right.drankMl)}mL`}</p>
+            <CompareBars label="단백질" unit="g" kind="protein" leftName={left.name} rightName={right.name}
+              leftFact={left.nutrientFacts?.proteinG} rightFact={right.nutrientFacts?.proteinG}
+              leftValue={result.nutrients.left.proteinG} rightValue={result.nutrients.right.proteinG}
+              leftText={nutrientText(left, 'proteinG', 'g', effectiveLeft, result.nutrients.left.proteinG)}
+              rightText={nutrientText(right, 'proteinG', 'g', effectiveRight, result.nutrients.right.proteinG)}
+              deltaText={deltaText(result.nutrients.protein, 'g', left.nutrientFacts?.proteinG, right.nutrientFacts?.proteinG)} />
+            <CompareBars label="카페인" unit="mg" kind="caffeine" leftName={left.name} rightName={right.name}
+              leftFact={left.nutrientFacts?.caffeineMg} rightFact={right.nutrientFacts?.caffeineMg}
+              leftValue={result.nutrients.left.caffeineMg} rightValue={result.nutrients.right.caffeineMg}
+              leftText={nutrientText(left, 'caffeineMg', 'mg', effectiveLeft, result.nutrients.left.caffeineMg)}
+              rightText={nutrientText(right, 'caffeineMg', 'mg', effectiveRight, result.nutrients.right.caffeineMg)}
+              deltaText={deltaText(result.nutrients.caffeine, 'mg', left.nutrientFacts?.caffeineMg, right.nutrientFacts?.caffeineMg)} />
+            <CompareBars label="총당류" unit="g" kind="sugar" leftName={left.name} rightName={right.name}
+              leftFact={left.nutrientFacts?.sugarG} rightFact={right.nutrientFacts?.sugarG}
+              leftValue={result.nutrients.left.sugarG} rightValue={result.nutrients.right.sugarG}
+              leftText={nutrientText(left, 'sugarG', 'g', effectiveLeft, result.nutrients.left.sugarG)}
+              rightText={nutrientText(right, 'sugarG', 'g', effectiveRight, result.nutrients.right.sugarG)}
+              deltaText={deltaText(result.nutrients.sugar, 'g', left.nutrientFacts?.sugarG, right.nutrientFacts?.sugarG)} />
             {(!result.nutrients.protein.comparable || !result.nutrients.caffeine.comparable || !result.nutrients.sugar.comparable) && (
-              <p className="alert">미입력·미만 표시 항목은 숫자로 바꾸지 않고 차이를 계산하지 않습니다.</p>
+              <p className="alert">미입력·불검출·미만 표시 항목은 숫자로 바꾸지 않고 차이를 계산하지 않습니다.</p>
             )}
           </section>
 
           <section className="card">
             <h2>마신 뒤 예상되는 오늘 기록</h2>
-            <p className="note">지금 기록 {result.current.proteinG}g · {result.current.caffeineMg}mg · 총당류 {result.current.sugarG}g</p>
-            <dl className="compare">
-              <div>
-                <dt>{leftTitle} 후 단백질</dt>
-                <dd>{result.current.proteinG}g → {result.leftExpected.proteinG}g</dd>
-              </div>
-              <div>
-                <dt>{leftTitle} 후 카페인</dt>
-                <dd>{result.current.caffeineMg}mg → {result.leftExpected.caffeineMg}mg</dd>
-              </div>
-              <div>
-                <dt>{leftTitle} 후 총당류</dt>
-                <dd>{result.current.sugarG}g → {result.leftExpected.sugarG}g</dd>
-              </div>
-              <div>
-                <dt>{rightTitle} 후 단백질</dt>
-                <dd>{result.current.proteinG}g → {result.rightExpected.proteinG}g</dd>
-              </div>
-              <div>
-                <dt>{rightTitle} 후 카페인</dt>
-                <dd>{result.current.caffeineMg}mg → {result.rightExpected.caffeineMg}mg</dd>
-              </div>
-              <div>
-                <dt>{rightTitle} 후 총당류</dt>
-                <dd>{result.current.sugarG}g → {result.rightExpected.sugarG}g</dd>
-              </div>
-            </dl>
+            <p className="note">진한 막대는 지금 기록, 연한 막대는 추가 예상량입니다.</p>
+            {(result.leftExpected.proteinMissingCount + result.leftExpected.caffeineMissingCount + result.leftExpected.sugarMissingCount
+              + result.rightExpected.proteinMissingCount + result.rightExpected.caffeineMissingCount + result.rightExpected.sugarMissingCount) > 0 && (
+              <p className="limit-mark">미확인·미만 표시가 있어 예상 합계는 확인된 값만 이어서 보여 줍니다.</p>
+            )}
+            <ExpectedStack label={`${left.name} 후 단백질`} unit="g" kind="protein"
+              current={result.current.proteinG} added={result.nutrients.left.proteinG} expected={result.leftExpected.proteinG} />
+            <ExpectedStack label={`${left.name} 후 카페인`} unit="mg" kind="caffeine"
+              current={result.current.caffeineMg} added={result.nutrients.left.caffeineMg} expected={result.leftExpected.caffeineMg}
+              limit={result.leftExpected.caffeineLimitMg} />
+            <ExpectedStack label={`${left.name} 후 총당류`} unit="g" kind="sugar"
+              current={result.current.sugarG} added={result.nutrients.left.sugarG} expected={result.leftExpected.sugarG} />
+            <ExpectedStack label={`${right.name} 후 단백질`} unit="g" kind="protein"
+              current={result.current.proteinG} added={result.nutrients.right.proteinG} expected={result.rightExpected.proteinG} />
+            <ExpectedStack label={`${right.name} 후 카페인`} unit="mg" kind="caffeine"
+              current={result.current.caffeineMg} added={result.nutrients.right.caffeineMg} expected={result.rightExpected.caffeineMg}
+              limit={result.rightExpected.caffeineLimitMg} />
+            <ExpectedStack label={`${right.name} 후 총당류`} unit="g" kind="sugar"
+              current={result.current.sugarG} added={result.nutrients.right.sugarG} expected={result.rightExpected.sugarG} />
             <p className={result.leftExpected.overLimit ? 'note over-text' : 'note'}>
               {leftTitle}: {leftRemain.caffeineComplete
                 ? `확인된 카페인 합계 기준으로 권고량까지 ${leftRemain.caffeineRoomMg}mg`
