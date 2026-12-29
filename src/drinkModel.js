@@ -60,6 +60,14 @@ export function normalizeDrink(drink) {
     proteinG: drink.proteinG ?? null,
     caffeineMg: drink.caffeineMg ?? null,
     sugarG: drink.sugarG === undefined ? null : drink.sugarG,
+    catalogId: drink.catalogId ?? null,
+    manufacturer: drink.manufacturer ?? null,
+    brand: drink.brand ?? null,
+    barcode: drink.barcode ?? null,
+    volumeMl: drink.volumeMl ?? null,
+    version: drink.version ?? null,
+    nutritionBasis: drink.nutritionBasis ?? null,
+    nutritionBasisMl: drink.nutritionBasisMl ?? null,
     source,
   }
   return {

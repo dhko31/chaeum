@@ -109,7 +109,15 @@ fieldset input { width: 18px; height: 18px; accent-color: #1e6b52; }
 
 .home-links { display: flex; gap: 12px; flex-wrap: wrap; justify-content: flex-end; }
 .compare-select { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #3f4540; }
-.compare-select select { height: 46px; width: 100%; padding: 0 12px; border: 1px solid #aab2a9; border-radius: 10px; background: #fff; color: #1a1d1a; font: inherit; font-size: 16px; }
+.compare-select select, .compare-select input { height: 46px; width: 100%; padding: 0 12px; border: 1px solid #aab2a9; border-radius: 10px; background: #fff; color: #1a1d1a; font: inherit; font-size: 16px; }
+.catalog-filters { display: flex; flex-wrap: wrap; gap: 8px; }
+.catalog-filters .portion { min-height: 40px; padding: 0 12px; }
+.catalog-list { list-style: none; display: flex; flex-direction: column; gap: 12px; }
+.catalog-item { display: flex; flex-direction: column; gap: 10px; padding-bottom: 12px; border-bottom: 1px solid #e3e7e2; }
+.catalog-item:last-child { padding-bottom: 0; border-bottom: 0; }
+.catalog-item strong { font-size: 14px; }
+.catalog-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.catalog-add { min-height: 44px; padding: 0 14px; }
 .compare-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .compare-side { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .compare-table { width: 100%; border-collapse: collapse; font-size: 13px; }

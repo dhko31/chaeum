@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "oxlint",
-    "test": "node src/chaeum_core.test.js && node src/drinkModel.test.js",
+    "test": "node src/chaeum_core.test.js && node src/drinkModel.test.js && node src/productCatalog.test.js",
     "preview": "vite preview"
   },
   "dependencies": {

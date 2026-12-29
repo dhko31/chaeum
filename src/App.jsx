@@ -6,6 +6,7 @@ import { applyDrinkEdit } from './drinkModel.js'
 import DrinkScreen from './DrinkScreen.jsx'
 import PreviewSheet from './PreviewSheet.jsx'
 import CompareScreen from './CompareScreen.jsx'
+import CatalogScreen from './CatalogScreen.jsx'
 
 // 내 설정: 나중에 온보딩 화면에서 입력받는다. bedtimeMin 0 = 밤 12시 취침
 const PROFILE = { proteinGoalG: 65, bedtimeMin: 0, timeAlerts: true, pregnant: false }
@@ -161,12 +162,28 @@ export default function App() {
   const warning = saveFailed && (
     <p className="alert over" role="alert">저장하지 못했어요. 새로고침하면 사라질 수 있어요.</p>
   )
+  const previewExpected = previewDrink
+    ? previewDailySummary(entries, previewDrink, portion, PROFILE)
+    : null
 
   if (hash === '#drinks') {
     return (
       <>
         {warning}
         <DrinkScreen drinks={drinks} onSave={saveDrink} onDelete={(id) => updateDrinks(drinks.filter((d) => d.id !== id))} />
+      </>
+    )
+  }
+
+  if (hash === '#catalog') {
+    return (
+      <>
+        {warning}
+        <CatalogScreen drinks={drinks} onAdd={updateDrinks} onPreview={openPreview} />
+        {previewDrink && previewExpected && (
+          <PreviewSheet drink={previewDrink} portion={portion} current={summary} expected={previewExpected}
+            profile={PROFILE} onPortion={setPortion} onCancel={closePreview} onConfirm={confirmPreview} />
+        )}
       </>
     )
   }
@@ -184,10 +201,6 @@ export default function App() {
   const caffeineNote = summary.overLimit
     ? `오늘 카페인이 권고량 ${summary.caffeineLimitMg}mg을 넘었어요.`
     : '식약처 성인 최대 권고량 기준 · 민감하면 더 낮게 설정'
-  const previewExpected = previewDrink
-    ? previewDailySummary(entries, previewDrink, portion, PROFILE)
-    : null
-
   return (
     <div className="shell">
       <main className="app">
@@ -228,6 +241,7 @@ export default function App() {
             <h2>내 음료 원탭 추가</h2>
             <span className="home-links">
               <a href="#compare">두 음료 비교</a>
+              <a href="#catalog">제품 찾기</a>
               <a href="#drinks">전체 보기</a>
             </span>
           </div>

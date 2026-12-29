@@ -35,4 +35,24 @@ assert.strictEqual(created.source.reliability, 'user')
 assert.strictEqual(created.nutrientSources.proteinG.reliability, 'user')
 assert.strictEqual(created.nutrientSources.sugarG.reliability, 'unverified')
 
+const catalogLike = normalizeDrink({
+  id: 'maeil-soy-999-190',
+  catalogId: 'maeil-soy-999-190',
+  name: '매일두유 99.9',
+  brand: '매일두유',
+  manufacturer: '매일유업',
+  version: '190mL',
+  volumeMl: 190,
+  servingMl: 190,
+  proteinG: 9,
+  sugarG: 1.8,
+  caffeineMg: null,
+  source: { label: '매일유업 공식 제품 가이드', url: 'https://productguide.maeil.com/products/99-9-190ml', checkedAt: '2026-12-30', reliability: 'official' },
+})
+assert.strictEqual(catalogLike.catalogId, 'maeil-soy-999-190')
+assert.strictEqual(catalogLike.brand, '매일두유')
+const renamedCatalog = applyDrinkEdit(catalogLike, { ...catalogLike, name: '내 두유' })
+assert.strictEqual(renamedCatalog.source.reliability, 'official')
+assert.strictEqual(renamedCatalog.catalogId, 'maeil-soy-999-190')
+
 console.log('음료 출처 테스트 통과')

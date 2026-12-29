@@ -89,6 +89,7 @@ export default function DrinkScreen({ drinks, onSave, onDelete }) {
       <header>
         <a className="back" href="#home">‹ 홈으로</a>
         <h1>내 음료</h1>
+        <a href="#catalog">제품 찾기</a>
       </header>
 
       <form className="card" onSubmit={submit} noValidate>
@@ -131,7 +132,7 @@ export default function DrinkScreen({ drinks, onSave, onDelete }) {
         <ul className="list">
           {drinks.map((d) => (
             <li key={d.id}>
-              <span className="what">{d.name}{d.sample && ' (예시)'}<small>{amountText(d)}</small><small>{sourceText(d.source)}</small></span>
+              <span className="what">{d.name}{d.sample && ' (예시)'}{d.brand && !d.sample ? ` · ${d.brand}` : ''}{d.version ? ` · ${d.version}` : ''}<small>{amountText(d)}</small><small>{sourceText(d.source)}</small></span>
               <button type="button" aria-label={`${d.name} 고치기`} onClick={() => startEdit(d)}>고치기</button>
               <button type="button" aria-label={`${d.name} 지우기`} onClick={() => remove(d)}>지우기</button>
             </li>
