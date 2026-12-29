@@ -8,6 +8,8 @@ import DrinkScreen from './DrinkScreen.jsx'
 import PreviewSheet from './PreviewSheet.jsx'
 import CompareScreen from './CompareScreen.jsx'
 import CatalogScreen from './CatalogScreen.jsx'
+import { CaffeineGauge, NutrientChips, ProteinGauge, SugarTotal } from './NutrientViz.jsx'
+import { displayAmount } from './nutrientFact.js'
 
 // 사용자 설정이 없으면 개인 목표나 취침 시각을 가정하지 않는다.
 const PROFILE = { proteinGoalG: null, bedtimeMin: null, timeAlerts: false, pregnant: false }
@@ -17,10 +19,6 @@ const NAV = [
   { id: 'drinks', label: '음료 추가', href: '#drinks' },
 ]
 
-function gaugePercent(ratio) {
-  return Math.min(Math.max(ratio ?? 0, 0), 1) * 100
-}
-
 function clockText(min) {
   const h = Math.floor(min / 60)
   const m = min % 60
@@ -28,10 +26,10 @@ function clockText(min) {
 }
 
 function timelineAmount(entry) {
-  if (entry.proteinG) return `단백질 +${entry.proteinG}g`
-  if (entry.caffeineMg) return '카페인'
+  if (entry.proteinG) return `단백질 +${displayAmount(entry.proteinG)}g`
+  if (entry.caffeineMg) return `카페인 +${displayAmount(entry.caffeineMg)}mg`
   if (entry.sugarG == null) return '당류 미입력'
-  return `당류 ${entry.sugarG}g`
+  return `당류 ${displayAmount(entry.sugarG)}g`
 }
 
 function exclusionCounts(entries, key) {
@@ -42,24 +40,6 @@ function exclusionCounts(entries, key) {
     else if (entry[key] == null) missing += 1
   }
   return { missing, lessThan }
-}
-
-// 게이지 한 줄: 막대는 100%에서 멈추고, 숫자는 dailySummary 값을 그대로 보여준다.
-function Gauge({ title, value, goal, unit, ratio, kind, note }) {
-  const percent = gaugePercent(ratio)
-  return (
-    <div className="gauge">
-      <div className="row">
-        <h2>{title}</h2>
-        <span className="value">{value}{unit}{goal != null ? <> <small>/ {goal}{unit}</small></> : null}</span>
-      </div>
-      <div className="track" role="progressbar" aria-label={title}
-        aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(percent)}>
-        <div className={`fill ${kind}`} style={{ width: `${percent}%` }} />
-      </div>
-      <p className={kind === 'over' ? 'note over-text' : 'note'}>{note}</p>
-    </div>
-  )
 }
 
 export default function App() {
@@ -238,21 +218,16 @@ export default function App() {
         {warning}
 
         <section className="card">
-          <Gauge title="단백질 · 채우기" value={summary.proteinG} goal={PROFILE.proteinGoalG} unit="g"
-            ratio={summary.proteinRatio} kind="protein"
+          <ProteinGauge value={summary.proteinG} goal={PROFILE.proteinGoalG} ratio={summary.proteinRatio}
+            incomplete={proteinExclusion.missing + proteinExclusion.lessThan > 0}
             note={PROFILE.proteinGoalG
               ? '입력한 단백질 목표 기준 · 식사로 먹은 단백질은 빠져 있어요'
-              : '확인된 음료 단백질 합계입니다. 개인 목표는 아직 설정하지 않았어요.'} />
-          <Gauge title="카페인 · 넘지 않기" value={summary.caffeineMg} goal={summary.caffeineLimitMg} unit="mg"
-            ratio={summary.caffeineRatio} kind={summary.overLimit ? 'over' : 'caffeine'}
+              : '개인 목표가 없어 목표 대비 원형 게이지는 채우지 않습니다. 확인된 음료 단백질 합계만 보여 줍니다.'} />
+          <CaffeineGauge value={summary.caffeineMg} limit={summary.caffeineLimitMg} ratio={summary.caffeineRatio}
+            overLimit={summary.overLimit}
+            incomplete={caffeineExclusion.missing + caffeineExclusion.lessThan > 0}
             note={caffeineNote} />
-          <div className="gauge">
-            <div className="row">
-              <h2>음료로 마신 당류 · 총당류</h2>
-              <span className="value">{summary.sugarG}g</span>
-            </div>
-            <p className="note">라벨에 적힌 당류는 총당류입니다. WHO 유리당 권고는 하루 에너지의 10% 미만이며, 50g은 2,000kcal를 가정한 예시입니다. 사람마다 기준이 달라 이 합계와 바로 비교하지 않아요.</p>
-          </div>
+          <SugarTotal value={summary.sugarG} incomplete={sugarExclusion.missing + sugarExclusion.lessThan > 0} />
           {proteinExclusion.missing > 0 && (
             <p className="alert">단백질을 적지 않은 음료 {proteinExclusion.missing}잔은 합계에서 빠져 있어요.</p>
           )}
@@ -287,10 +262,8 @@ export default function App() {
             {drinks.map((d) => (
               <div key={d.id} className="drink-card">
                 <button type="button" className="drink-add" onClick={() => addEntry(d)}>
-                  <strong>{d.name}</strong>
-                  <span className={d.proteinG ? 'protein-text' : 'caffeine-text'}>
-                    {amountText(d)}{d.sample && ' · 예시'}
-                  </span>
+                  <strong>{d.name}{d.sample ? ' · 예시' : ''}</strong>
+                  <NutrientChips drink={d} />
                 </button>
                 <button type="button" className="drink-preview" aria-label={`${d.name} 미리보기`} onClick={() => openPreview(d)}>
                   미리보기
@@ -307,7 +280,7 @@ export default function App() {
             {entries.map((e) => (
               <li key={e.id}>
                 <span className="when">{clockText(e.timeMin)} {e.name}<small>{amountText(e)}</small></span>
-                <span className={e.proteinG ? 'protein-text' : 'caffeine-text'}>{timelineAmount(e)}</span>
+                <span className={e.proteinG ? 'protein-text' : e.caffeineMg ? 'caffeine-text' : 'sugar-text'}>{timelineAmount(e)}</span>
                 <button type="button" aria-label={`${e.name} 기록 삭제`} onClick={() => removeEntry(e.id)}>삭제</button>
               </li>
             ))}
