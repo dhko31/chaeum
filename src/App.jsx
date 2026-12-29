@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { dailySummary, cutoffMinutes, fmtTime, intakeFromDrink, previewDailySummary } from './chaeum_core.js'
 import { DRINKS_KEY, ENTRIES_KEY, dateKey, loadDrinks, loadEntries, saveList } from './chaeum_storage.js'
 import { amountText } from './amountText.js'
-import { normalizeDrink } from './drinkModel.js'
+import { applyDrinkEdit } from './drinkModel.js'
 import DrinkScreen from './DrinkScreen.jsx'
 import PreviewSheet from './PreviewSheet.jsx'
 import CompareScreen from './CompareScreen.jsx'
@@ -117,7 +117,7 @@ export default function App() {
   // 같은 id가 있으면 고치고, 없으면 맨 뒤에 추가한다.
   function saveDrink(drink) {
     const prev = drinks.find((d) => d.id === drink.id)
-    const nextDrink = normalizeDrink({ ...prev, ...drink, sample: Boolean(prev?.sample) })
+    const nextDrink = applyDrinkEdit(prev, drink)
     updateDrinks(prev ? drinks.map((d) => (d.id === drink.id ? nextDrink : d)) : [...drinks, nextDrink])
   }
 

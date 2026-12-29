@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { proteinConsumed } from './chaeum_core.js'
 import { amountText } from './amountText.js'
+import { sourceText } from './reliability.js'
 
 const EMPTY = { name: '', basis: 'whole', volume: '', serving: '', protein: '', sugar: '', caffeine: '' }
 
@@ -130,7 +131,7 @@ export default function DrinkScreen({ drinks, onSave, onDelete }) {
         <ul className="list">
           {drinks.map((d) => (
             <li key={d.id}>
-              <span className="what">{d.name}{d.sample && ' (예시)'}<small>{amountText(d)}</small></span>
+              <span className="what">{d.name}{d.sample && ' (예시)'}<small>{amountText(d)}</small><small>{sourceText(d.source)}</small></span>
               <button type="button" aria-label={`${d.name} 고치기`} onClick={() => startEdit(d)}>고치기</button>
               <button type="button" aria-label={`${d.name} 지우기`} onClick={() => remove(d)}>지우기</button>
             </li>

@@ -7,28 +7,102 @@ const SAMPLE_SOURCE = {
   reliability: 'estimated',
 }
 
+const USER_SOURCE = {
+  label: '사용자 입력',
+  url: null,
+  checkedAt: null,
+  reliability: 'user',
+}
+
+const UNVERIFIED_SOURCE = {
+  label: '미확인',
+  url: null,
+  checkedAt: null,
+  reliability: 'unverified',
+}
+
+export const NUTRIENT_KEYS = ['proteinG', 'caffeineMg', 'sugarG']
+
+function cleanSource(source, fallback) {
+  const reliability = RELIABILITY_LEVELS.includes(source?.reliability) ? source.reliability : fallback.reliability
+  return {
+    label: source?.label || fallback.label,
+    url: source?.url ?? null,
+    checkedAt: source?.checkedAt ?? null,
+    reliability,
+  }
+}
+
+function defaultSource(drink) {
+  if (drink.source) return cleanSource(drink.source, drink.sample ? SAMPLE_SOURCE : USER_SOURCE)
+  if (drink.sample) return SAMPLE_SOURCE
+  return USER_SOURCE
+}
+
+// 영양성분별 출처. 값이 없으면 미확인으로 두고, 이후 성분마다 다른 출처를 붙일 수 있다.
+function normalizeNutrientSources(drink, source) {
+  const next = {}
+  for (const key of NUTRIENT_KEYS) {
+    if (drink[key] == null) next[key] = { ...UNVERIFIED_SOURCE }
+    else next[key] = cleanSource(drink.nutrientSources?.[key], source)
+  }
+  return next
+}
+
 // 예전 저장 데이터에도 분류·용량·출처 칸을 채워 이후 비교에 쓸 수 있게 한다.
 export function normalizeDrink(drink) {
   const category = DRINK_CATEGORIES.includes(drink.category) ? drink.category : 'other'
-  const reliability = RELIABILITY_LEVELS.includes(drink.source?.reliability)
-    ? drink.source.reliability
-    : (drink.sample ? 'estimated' : 'user')
-  return {
+  const source = defaultSource(drink)
+  const normalized = {
     ...drink,
     category,
     servingMl: drink.servingMl ?? null,
     proteinG: drink.proteinG ?? null,
     caffeineMg: drink.caffeineMg ?? null,
     sugarG: drink.sugarG === undefined ? null : drink.sugarG,
-    source: {
-      label: drink.source?.label || (drink.sample ? SAMPLE_SOURCE.label : '사용자 입력'),
-      url: drink.source?.url ?? null,
-      checkedAt: drink.source?.checkedAt ?? null,
-      reliability,
-    },
+    source,
+  }
+  return {
+    ...normalized,
+    nutrientSources: normalizeNutrientSources(normalized, source),
   }
 }
 
 export function normalizeDrinks(drinks) {
   return drinks.map(normalizeDrink)
+}
+
+function sameNutrient(left, right) {
+  if (left == null && right == null) return true
+  return left === right
+}
+
+// 이름만 바꾸면 기존 출처를 유지하고, 영양성분이 바뀌면 그 값을 사용자 입력으로 표시한다.
+export function applyDrinkEdit(prev, next) {
+  if (!prev) {
+    return normalizeDrink({
+      ...next,
+      sample: false,
+      source: USER_SOURCE,
+    })
+  }
+
+  const current = normalizeDrink(prev)
+  const merged = {
+    ...current,
+    ...next,
+    sample: Boolean(current.sample),
+    source: current.source,
+    nutrientSources: { ...current.nutrientSources },
+  }
+
+  let nutrientChanged = false
+  for (const key of NUTRIENT_KEYS) {
+    if (!sameNutrient(current[key], next[key])) {
+      nutrientChanged = true
+      merged.nutrientSources[key] = next[key] == null ? { ...UNVERIFIED_SOURCE } : { ...USER_SOURCE }
+    }
+  }
+  if (nutrientChanged) merged.source = { ...USER_SOURCE }
+  return normalizeDrink(merged)
 }

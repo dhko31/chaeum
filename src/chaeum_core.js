@@ -7,7 +7,7 @@ const CUTOFF_HOURS_BEFORE_BED = 9;                       // 커피 1잔 기준 �
 const SUGAR_LIMIT_G = 50;                                // 내부 참고값: WHO 유리당 10% 권고를 2,000kcal로 환산한 예시. 총당류 합계의 고정 상한이 아님
 const AMERICANO_DEFAULT_MG = 132;                        // 브랜드를 모를 때 쓰는 추정치(250mL)
 const DRINK_CATEGORIES = ['protein', 'soy', 'coffee', 'tea', 'convenience', 'energy', 'other'];
-const RELIABILITY_LEVELS = ['official', 'label', 'public', 'secondary', 'estimated', 'user'];
+const RELIABILITY_LEVELS = ['official', 'label', 'public', 'secondary', 'estimated', 'user', 'unverified'];
 
 // 2) 라벨 환산: 표시 기준(1병 또는 100mL)이 달라도 같은 단위로 맞춘다.
 function proteinPer100ml(labelProteinG, labelBasisMl) {

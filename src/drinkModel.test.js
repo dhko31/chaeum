@@ -1,0 +1,38 @@
+import assert from 'node:assert'
+import { applyDrinkEdit, normalizeDrink } from './drinkModel.js'
+
+const sample = normalizeDrink({
+  id: 'soy',
+  name: '고단백 두유',
+  proteinG: 9,
+  sugarG: 5,
+  caffeineMg: 0,
+  servingMl: 190,
+  sample: true,
+  source: { label: '화면 확인용 예시 값', url: null, checkedAt: null, reliability: 'estimated' },
+})
+
+assert.strictEqual(sample.nutrientSources.proteinG.reliability, 'estimated')
+assert.strictEqual(sample.nutrientSources.sugarG.reliability, 'estimated')
+assert.strictEqual(normalizeDrink({ name: '수제', proteinG: 5, sugarG: null, caffeineMg: 0 }).nutrientSources.sugarG.reliability, 'unverified')
+
+const renamed = applyDrinkEdit(sample, { ...sample, name: '두유' })
+assert.strictEqual(renamed.name, '두유')
+assert.strictEqual(renamed.source.reliability, 'estimated')
+assert.strictEqual(renamed.source.label, '화면 확인용 예시 값')
+assert.strictEqual(renamed.nutrientSources.proteinG.reliability, 'estimated')
+assert.strictEqual(renamed.proteinG, 9)
+
+const edited = applyDrinkEdit(sample, { ...sample, proteinG: 10 })
+assert.strictEqual(edited.proteinG, 10)
+assert.strictEqual(edited.source.reliability, 'user')
+assert.strictEqual(edited.nutrientSources.proteinG.reliability, 'user')
+assert.strictEqual(edited.nutrientSources.sugarG.reliability, 'estimated')
+assert.strictEqual(edited.nutrientSources.caffeineMg.reliability, 'estimated')
+
+const created = applyDrinkEdit(null, { id: 'new', name: '수제라떼', proteinG: 5, sugarG: null, caffeineMg: 0, servingMl: 300 })
+assert.strictEqual(created.source.reliability, 'user')
+assert.strictEqual(created.nutrientSources.proteinG.reliability, 'user')
+assert.strictEqual(created.nutrientSources.sugarG.reliability, 'unverified')
+
+console.log('음료 출처 테스트 통과')

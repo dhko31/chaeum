@@ -1,21 +1,13 @@
 import { useState } from 'react'
 import { amountText } from './amountText.js'
 import { intakeFromDrink, portionFromMl, remainingIntake } from './chaeum_core.js'
+import { sourceText } from './reliability.js'
 
 const PORTIONS = [
   { value: 0.5, label: '반 잔' },
   { value: 1, label: '한 잔' },
   { value: 2, label: '두 잔' },
 ]
-
-const RELIABILITY_TEXT = {
-  official: '공식 표기',
-  label: '제품 라벨',
-  public: '공공 자료',
-  secondary: '2차 자료',
-  estimated: '추정·예시',
-  user: '직접 입력',
-}
 
 function sugarText(value) {
   return value == null ? '미입력' : `${value}g`
@@ -27,13 +19,23 @@ export default function PreviewSheet({
   const previewDrink = intakeFromDrink(drink, portion)
   const remain = remainingIntake(expected, profile)
   const [custom, setCustom] = useState('')
+  const [mlNote, setMlNote] = useState('')
   const caffeineNote = expected.overLimit
     ? `이 양을 마시면 카페인 합계가 권고량 ${expected.caffeineLimitMg}mg을 넘습니다. 참고용 계산입니다.`
     : `카페인 권고량까지 ${remain.caffeineRoomMg}mg 남아 있습니다.`
 
   function applyCustomMl() {
+    if (!(drink.servingMl > 0)) {
+      setMlNote('용량이 확인되지 않아 mL로 환산할 수 없습니다. 잔 비율로만 계산합니다.')
+      return
+    }
     const next = portionFromMl(drink.servingMl, Number(custom))
-    if (next != null && next > 0) onPortion(next)
+    if (next != null && next > 0) {
+      setMlNote('')
+      onPortion(next)
+    } else {
+      setMlNote('마실 양을 1mL 이상 숫자로 적어 주세요.')
+    }
   }
 
   return (
@@ -46,13 +48,7 @@ export default function PreviewSheet({
         {drink.servingMl && (
           <p className="note">한 잔 기준 {drink.servingMl}mL · 지금 선택 {previewDrink.drankMl}mL</p>
         )}
-        {drink.source && (
-          <p className="note">
-            출처 {drink.source.label}
-            {drink.source.checkedAt ? ` · 확인일 ${drink.source.checkedAt}` : ''}
-            {` · ${RELIABILITY_TEXT[drink.source.reliability] || drink.source.reliability}`}
-          </p>
-        )}
+        <p className="note">출처 {sourceText(drink.source)}</p>
 
         <div className="portions" role="group" aria-label="섭취량">
           {PORTIONS.map((item) => (
@@ -65,14 +61,15 @@ export default function PreviewSheet({
           ))}
         </div>
 
-        {drink.servingMl && (
-          <label className="custom-ml">실제 마신 양 (mL)
-            <span>
-              <input value={custom} onChange={(e) => setCustom(e.target.value)} inputMode="decimal" placeholder={`예: ${drink.servingMl / 2}`} />
-              <button type="button" className="plain" onClick={applyCustomMl}>적용</button>
-            </span>
-          </label>
-        )}
+        <label className="custom-ml">실제 마신 양 (mL)
+          <span>
+            <input value={custom} onChange={(e) => setCustom(e.target.value)} inputMode="decimal"
+              placeholder={drink.servingMl ? `예: ${drink.servingMl / 2}` : '용량 미확인'} />
+            <button type="button" className="plain" onClick={applyCustomMl}>적용</button>
+          </span>
+        </label>
+        {mlNote && <p className="alert">{mlNote}</p>}
+        {!drink.servingMl && <p className="note">용량이 없어 잔 비율로만 계산합니다.</p>}
 
         <dl className="compare">
           <div>
