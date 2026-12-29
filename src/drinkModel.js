@@ -115,12 +115,16 @@ function sameServing(left, right) {
 
 function factsFromLabeled(drink, servingMl) {
   const basisMl = drink.nutritionBasisMl ?? drink.servingMl
-  const caffeineBasisMl = drink.caffeineBasisMl ?? basisMl
+  const caffeineBasisMl = drink.labeledFacts.caffeineMg?.basisMl ?? drink.caffeineBasisMl
   return {
     proteinG: convertFact(drink.labeledFacts.proteinG, drink.labeledFacts.proteinG?.basisMl ?? basisMl, servingMl),
-    caffeineMg: convertFact(drink.labeledFacts.caffeineMg, drink.labeledFacts.caffeineMg?.basisMl ?? caffeineBasisMl, servingMl),
+    caffeineMg: convertFact(drink.labeledFacts.caffeineMg, caffeineBasisMl, servingMl),
     sugarG: convertFact(drink.labeledFacts.sugarG, drink.labeledFacts.sugarG?.basisMl ?? basisMl, servingMl),
   }
+}
+
+function hasUserNutrientEdit(drink) {
+  return NUTRIENT_KEYS.some((key) => drink.nutrientSources?.[key]?.reliability === 'user')
 }
 
 function factsFromServing(drink, servingMl) {
@@ -133,9 +137,9 @@ function factsFromServing(drink, servingMl) {
   }
 }
 
-// 제공량만 바뀌면 원본 표시 기준을 유지한 채 제공량 값으로 다시 환산한다.
+// 제공량만 바뀌면 현재 적용 중인 값으로 다시 환산한다. 사용자 수정 뒤에는 원본 표시값으로 되돌리지 않는다.
 function reconvertForServing(drink, servingMl) {
-  const nutrientFacts = drink.labeledFacts
+  const nutrientFacts = drink.labeledFacts && !hasUserNutrientEdit(drink)
     ? factsFromLabeled(drink, servingMl)
     : factsFromServing(drink, servingMl)
   return {

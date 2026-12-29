@@ -1,5 +1,6 @@
 import assert from 'node:assert'
 import { applyDrinkEdit, normalizeDrink } from './drinkModel.js'
+import { exactFact, missingFact } from './nutrientFact.js'
 
 const sample = normalizeDrink({
   id: 'soy',
@@ -62,5 +63,25 @@ assert.strictEqual(servingEdited.source.reliability, 'official')
 assert.strictEqual(servingEdited.nutrientSources.proteinG.reliability, 'official')
 assert.strictEqual(servingEdited.nutrientSources.sugarG.reliability, 'official')
 assert.strictEqual(servingEdited.nutritionBasisMl, catalogLike.nutritionBasisMl)
+
+const labeledDrink = normalizeDrink({
+  ...catalogLike,
+  nutritionBasis: 'serving',
+  nutritionBasisMl: 190,
+  labeledFacts: {
+    proteinG: exactFact(9, 'g', 190),
+    sugarG: exactFact(1.8, 'g', 190),
+    caffeineMg: missingFact('mg', 190),
+  },
+})
+const userEdited = applyDrinkEdit(labeledDrink, { ...labeledDrink, proteinG: 11 })
+assert.strictEqual(userEdited.proteinG, 11)
+assert.strictEqual(userEdited.labeledFacts.proteinG.value, 9)
+const resizedAfterEdit = applyDrinkEdit(userEdited, { ...userEdited, servingMl: 100 })
+assert.ok(Math.abs(resizedAfterEdit.proteinG - (11 * 100 / 190)) < 1e-10)
+assert.notStrictEqual(resizedAfterEdit.proteinG, 9 * 100 / 190)
+assert.strictEqual(resizedAfterEdit.labeledFacts.proteinG.value, 9)
+assert.strictEqual(resizedAfterEdit.nutrientSources.proteinG.reliability, 'user')
+assert.strictEqual(resizedAfterEdit.servingMl, 100)
 
 console.log('음료 출처 테스트 통과')
