@@ -59,6 +59,7 @@ function factFromField(field, unit, basisMl) {
   if (!field || field.kind === 'missing') return missingFact(unit, basisMl)
   if (field.kind === 'notDetected') return notDetectedFact(unit, basisMl)
   if (field.kind === 'lessThan') {
+    if (String(field.lessThan ?? '').trim() === '') return missingFact(unit, basisMl)
     const lessThan = Number(field.lessThan)
     if (!Number.isFinite(lessThan) || lessThan < 0) return missingFact(unit, basisMl)
     return lessThanFact(lessThan, unit, basisMl)
@@ -112,10 +113,14 @@ export function readScanForm(form) {
     return { error: '한 잔으로 계산할 용량을 적어 주세요.' }
   }
 
+  const caffeineNeedsBasis = form.caffeine?.kind === 'exact' || form.caffeine?.kind === 'lessThan'
   const labeledFacts = {
     proteinG: factFromField(form.protein, 'g', nutritionBasisMl),
     sugarG: factFromField(form.sugar, 'g', nutritionBasisMl),
-    caffeineMg: factFromField(form.caffeine, 'mg', caffeineBasisMl ?? nutritionBasisMl),
+    // 카페인 기준이 없으면 100mL당 같은 일반 표시 기준을 적용하지 않는다.
+    caffeineMg: caffeineNeedsBasis && caffeineBasisMl == null
+      ? missingFact('mg', null)
+      : factFromField(form.caffeine, 'mg', caffeineBasisMl),
   }
   if (![labeledFacts.proteinG, labeledFacts.sugarG, labeledFacts.caffeineMg].some((fact) => fact.kind !== 'missing')) {
     return { error: '단백질, 당류, 카페인 중 하나는 확인해 주세요. 모르면 비워 둘 수 있지만 모두 비우면 등록할 수 없어요.' }
@@ -128,7 +133,7 @@ export function readScanForm(form) {
       servingMl: drinkServingMl,
       nutritionBasis: form.basis,
       nutritionBasisMl,
-      caffeineBasisMl: caffeineBasisMl ?? labeledFacts.caffeineMg.basisMl,
+      caffeineBasisMl: caffeineBasisMl,
       labeledFacts,
     },
   }

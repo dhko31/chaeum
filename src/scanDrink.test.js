@@ -65,6 +65,35 @@ const consumed = intakeFromDrink(previewDrink, 1)
 assert.strictEqual(consumed.proteinG, 9.5)
 assert.strictEqual(preview.proteinG, dailySummary(entries, {}).proteinG + 9.5)
 
+const unknownCaffeineBasis = {
+  name: '카페인 음료',
+  volumeMl: '1000',
+  servingMl: '',
+  basis: 'per100',
+  protein: { kind: 'exact', value: '1', lessThan: '' },
+  sugar: { kind: 'exact', value: '0', lessThan: '' },
+  caffeine: { kind: 'exact', value: '300', lessThan: '' },
+  caffeineBasisMl: '',
+}
+const unknownCaffeine = drinkFromConfirmedScan(unknownCaffeineBasis, unknownCaffeineBasis, 'scan-caf', true)
+assert.strictEqual(unknownCaffeine.error, undefined)
+assert.strictEqual(unknownCaffeine.drink.caffeineMg, null)
+assert.strictEqual(unknownCaffeine.drink.labeledFacts.caffeineMg.kind, 'missing')
+assert.notStrictEqual(unknownCaffeine.drink.caffeineMg, 3000)
+assert.strictEqual(unknownCaffeine.drink.caffeineBasisMl, null)
+assert.strictEqual(unknownCaffeine.drink.nutrientSources.caffeineMg.reliability, 'unverified')
+
+const emptyLess = {
+  ...unknownCaffeineBasis,
+  protein: { kind: 'lessThan', value: '', lessThan: '' },
+  caffeine: { kind: 'missing', value: '', lessThan: '' },
+}
+const emptyLessDrink = drinkFromConfirmedScan(emptyLess, emptyLess, 'scan-less', true)
+assert.strictEqual(emptyLessDrink.error, undefined)
+assert.strictEqual(emptyLessDrink.drink.labeledFacts.proteinG.kind, 'missing')
+assert.notStrictEqual(emptyLessDrink.drink.labeledFacts.proteinG.lessThan, 0)
+assert.notStrictEqual(emptyLessDrink.drink.nutrientFacts.proteinG.labeledText, '0g 미만')
+
 const before = { drinks: [{ id: 'soy' }], entries: [{ id: 'e1' }] }
 const cancelled = { drinks: before.drinks, entries: before.entries }
 assert.deepStrictEqual(cancelled, before)

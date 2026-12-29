@@ -221,6 +221,9 @@ export default function ScanScreen({ onSave, onPreview, onCompare }) {
             <label>카페인 표시 기준 (mL) · 영양성분표와 다르면 적어 주세요
               <input value={form.caffeineBasisMl} onChange={(e) => updateForm({ caffeineBasisMl: e.target.value })} inputMode="decimal" placeholder="예: 1000" />
             </label>
+            {(form.caffeine.kind === 'exact' || form.caffeine.kind === 'lessThan') && form.caffeineBasisMl.trim() === '' && (
+              <p className="alert">카페인 표시 기준이 없으면 일반 영양성분 기준으로 바꾸지 않고 카페인을 미확인으로 둡니다.</p>
+            )}
             <p className="note">
               인식 결과 요약 · 단백질 {factText(parsed.protein.fact, 'g')} · 당류 {factText(parsed.sugar.fact, 'g')} · 카페인 {factText(parsed.caffeine.fact, 'mg')}
             </p>
