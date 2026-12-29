@@ -71,6 +71,8 @@ assert.match(scanScreen, /if \(!confirmed\) return setError\('사진과 인식 �
 assert.match(scanScreen, /drinkFromConfirmedScan\(form, parsedForm, undefined, confirmed\)/)
 assert.match(scanScreen, /URL\.createObjectURL/)
 assert.match(scanScreen, /URL\.revokeObjectURL/)
+assert.match(scanScreen, /신뢰도만으로 값을 확정하지 않습니다/)
+assert.match(scanScreen, /인식 위치 정보가 없어 사진 위 해당 영역은 표시하지 않습니다/)
 assert.doesNotMatch(scanScreen, /localStorage/)
 assert.doesNotMatch(scanScreen, /addEntry/)
 const scanBlock = app.slice(app.indexOf("hash === '#scan'"), app.indexOf("hash === '#catalog'"))

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { dailySummary, cutoffMinutes, fmtTime, intakeFromDrink, previewDailySummary } from './chaeum_core.js'
-import { DRINKS_KEY, ENTRIES_KEY, dateKey, loadDrinks, loadEntries, saveList } from './chaeum_storage.js'
+import { DRINKS_KEY, ENTRIES_KEY, PROFILE_KEY, dateKey, loadDrinks, loadEntries, loadProfile, saveList } from './chaeum_storage.js'
 import { amountText } from './amountText.js'
 import { applyDrinkEdit } from './drinkModel.js'
 import { scaleFact } from './nutrientFact.js'
@@ -9,15 +9,19 @@ import PreviewSheet from './PreviewSheet.jsx'
 import CompareScreen from './CompareScreen.jsx'
 import CatalogScreen from './CatalogScreen.jsx'
 import ScanScreen from './ScanScreen.jsx'
-import { CaffeineGauge, NutrientChips, ProteinGauge, SugarTotal } from './NutrientViz.jsx'
+import RecapScreen from './RecapScreen.jsx'
+import SettingsScreen from './SettingsScreen.jsx'
+import { limitName, limitNote } from './profile.js'
+import { CaffeineGauge, NutrientChips, ProteinGauge, SugarTotal, TodaySummary } from './NutrientViz.jsx'
 import { displayAmount } from './nutrientFact.js'
-
-// 사용자 설정이 없으면 개인 목표나 취침 시각을 가정하지 않는다.
-const PROFILE = { proteinGoalG: null, bedtimeMin: null, timeAlerts: false, pregnant: false }
+import DrinkVessel from './DrinkVessel.jsx'
+import { vesselSource } from './containerViz.js'
 
 const NAV = [
   { id: 'home', label: '홈', href: '#home' },
   { id: 'drinks', label: '음료 추가', href: '#drinks' },
+  { id: 'compare', label: '비교', href: '#compare' },
+  { id: 'settings', label: '설정', href: '#settings' },
 ]
 
 function clockText(min) {
@@ -48,6 +52,8 @@ export default function App() {
   const [allEntries, setAllEntries] = useState(loadEntries)
   // 내 음료 목록. '내 음료' 화면에서 추가하고 고친다.
   const [drinks, setDrinks] = useState(loadDrinks)
+  // 개인 설정. 정하지 않은 목표나 취침 시각은 가정하지 않는다.
+  const [profile, setProfile] = useState(loadProfile)
   // 지금 보는 화면: 주소 끝이 #drinks면 '내 음료', 아니면 홈
   const [hash, setHash] = useState(window.location.hash)
   const [today, setToday] = useState(() => dateKey())
@@ -58,7 +64,7 @@ export default function App() {
 
   // 화면에는 오늘 기록만 보여준다. 지난 기록은 지우지 않고 남겨 두어 나중에 주간 리포트에 쓴다.
   const entries = allEntries.filter((e) => e.date === today)
-  const summary = dailySummary(entries, PROFILE)
+  const summary = dailySummary(entries, profile)
   const proteinExclusion = exclusionCounts(entries, 'proteinG')
   const caffeineExclusion = exclusionCounts(entries, 'caffeineMg')
   const sugarExclusion = exclusionCounts(entries, 'sugarG')
@@ -74,7 +80,7 @@ export default function App() {
     const timer = setInterval(checkDate, 30_000)
     document.addEventListener('visibilitychange', checkDate)
     // 다른 탭에서 기록하면 이 탭에도 반영한다.
-    const syncTabs = () => { setAllEntries(loadEntries()); setDrinks(loadDrinks()) }
+    const syncTabs = () => { setAllEntries(loadEntries()); setDrinks(loadDrinks()); setProfile(loadProfile()) }
     window.addEventListener('storage', syncTabs)
     // 화면 이동: 주소가 바뀌면 화면을 바꾸고 맨 위로 올린다. 브라우저 뒤로 가기도 된다.
     const changeScreen = () => { setHash(window.location.hash); window.scrollTo({ top: 0 }) }
@@ -109,6 +115,11 @@ export default function App() {
     setSaveFailed(!saveList(DRINKS_KEY, next))
   }
 
+  function updateProfile(next) {
+    setProfile(next)
+    return saveList(PROFILE_KEY, next)
+  }
+
   // 같은 id가 있으면 고치고, 없으면 맨 뒤에 추가한다.
   function saveDrink(drink) {
     const prev = drinks.find((d) => d.id === drink.id)
@@ -125,6 +136,10 @@ export default function App() {
       id: crypto.randomUUID(),
       date: dateKey(now),
       name: drink.name,
+      category: drink.category ?? 'other',
+      containerKind: drink.containerKind ?? null,
+      volumeMl: drink.volumeMl ?? null,
+      servingMl: drink.servingMl ?? consumed.servingMl ?? null,
       proteinG: consumed.proteinG,
       sugarG: consumed.sugarG,
       caffeineMg: consumed.caffeineMg,
@@ -171,7 +186,7 @@ export default function App() {
     <p className="alert over" role="alert">저장하지 못했어요. 새로고침하면 사라질 수 있어요.</p>
   )
   const previewExpected = previewDrink
-    ? previewDailySummary(entries, previewDrink, portion, PROFILE)
+    ? previewDailySummary(entries, previewDrink, portion, profile)
     : null
 
   if (hash === '#drinks') {
@@ -182,6 +197,8 @@ export default function App() {
       </>
     )
   }
+
+  if (hash === '#settings') return <SettingsScreen profile={profile} onSave={updateProfile} />
 
   if (hash === '#scan') {
     return (
@@ -198,7 +215,7 @@ export default function App() {
         />
         {previewDrink && previewExpected && (
           <PreviewSheet drink={previewDrink} portion={portion} current={summary} expected={previewExpected}
-            profile={PROFILE} onPortion={setPortion} onCancel={closePreview} onConfirm={confirmPreview} />
+            profile={profile} onPortion={setPortion} onCancel={closePreview} onConfirm={confirmPreview} />
         )}
       </>
     )
@@ -211,8 +228,17 @@ export default function App() {
         <CatalogScreen drinks={drinks} onAdd={updateDrinks} onPreview={openPreview} />
         {previewDrink && previewExpected && (
           <PreviewSheet drink={previewDrink} portion={portion} current={summary} expected={previewExpected}
-            profile={PROFILE} onPortion={setPortion} onCancel={closePreview} onConfirm={confirmPreview} />
+            profile={profile} onPortion={setPortion} onCancel={closePreview} onConfirm={confirmPreview} />
         )}
+      </>
+    )
+  }
+
+  if (hash === '#recap') {
+    return (
+      <>
+        {warning}
+        <RecapScreen entries={allEntries} />
       </>
     )
   }
@@ -221,15 +247,15 @@ export default function App() {
     return (
       <>
         {warning}
-        <CompareScreen drinks={drinks} entries={entries} profile={PROFILE} initialLeftId={compareFocusId}
+        <CompareScreen drinks={drinks} entries={entries} profile={profile} initialLeftId={compareFocusId}
           onRecord={(drink, amount) => { addEntry(drink, amount); window.location.hash = '#home' }} />
       </>
     )
   }
 
   const caffeineNote = summary.overLimit
-    ? `오늘 카페인이 권고량 ${summary.caffeineLimitMg}mg을 넘었어요.`
-    : '식약처 성인 최대 권고량 기준 · 민감하면 더 낮게 설정'
+    ? `오늘 카페인이 ${limitName(profile)} ${summary.caffeineLimitMg}mg을 넘었어요.`
+    : limitNote(profile)
   return (
     <div className="shell">
       <main className="app">
@@ -240,12 +266,40 @@ export default function App() {
 
         {warning}
 
+        <TodaySummary summary={summary} profile={profile} />
+
         <section className="card">
-          <ProteinGauge value={summary.proteinG} goal={PROFILE.proteinGoalG} ratio={summary.proteinRatio}
+          <div className="row">
+            <h2>내 음료 원탭 추가</h2>
+            <span className="home-links">
+              <a href="#catalog">제품 찾기</a>
+              <a href="#scan">라벨 스캔</a>
+              <a href="#recap">리캡</a>
+              <a href="#drinks">전체 보기</a>
+            </span>
+          </div>
+          {drinks.length === 0 && <p className="note">음료가 없어요. 제품 찾기나 전체 보기에서 추가해 보세요.</p>}
+          <div className="drinks">
+            {drinks.map((d) => (
+              <div key={d.id} className="drink-card">
+                <button type="button" className="drink-add" onClick={() => addEntry(d)}>
+                  <strong>{d.name}{d.sample ? ' · 예시' : ''}</strong>
+                  <NutrientChips drink={d} compact />
+                </button>
+                <button type="button" className="drink-preview" aria-label={`${d.name} 미리보기`} onClick={() => openPreview(d)}>
+                  미리보기
+                </button>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className="card">
+          <ProteinGauge value={summary.proteinG} goal={profile.proteinGoalG} ratio={summary.proteinRatio}
             incomplete={proteinExclusion.missing + proteinExclusion.lessThan > 0}
-            note={PROFILE.proteinGoalG
+            note={profile.proteinGoalG
               ? '입력한 단백질 목표 기준 · 식사로 먹은 단백질은 빠져 있어요'
-              : '개인 목표가 없어 목표 대비 원형 게이지는 채우지 않습니다. 확인된 음료 단백질 합계만 보여 줍니다.'} />
+              : <>목표를 정하면 게이지가 채워져요. <a href="#settings">목표 정하기</a></>} />
           <CaffeineGauge value={summary.caffeineMg} limit={summary.caffeineLimitMg} ratio={summary.caffeineRatio}
             overLimit={summary.overLimit}
             incomplete={caffeineExclusion.missing + caffeineExclusion.lessThan > 0}
@@ -272,46 +326,24 @@ export default function App() {
         </section>
 
         <section className="card">
-          <div className="row">
-            <h2>내 음료 원탭 추가</h2>
-            <span className="home-links">
-              <a href="#compare">두 음료 비교</a>
-              <a href="#catalog">제품 찾기</a>
-              <a href="#scan">라벨 스캔</a>
-              <a href="#drinks">전체 보기</a>
-            </span>
-          </div>
-          {drinks.length === 0 && <p className="note">음료가 없어요. 오른쪽 위에서 추가해 보세요.</p>}
-          <div className="drinks">
-            {drinks.map((d) => (
-              <div key={d.id} className="drink-card">
-                <button type="button" className="drink-add" onClick={() => addEntry(d)}>
-                  <strong>{d.name}{d.sample ? ' · 예시' : ''}</strong>
-                  <NutrientChips drink={d} />
-                </button>
-                <button type="button" className="drink-preview" aria-label={`${d.name} 미리보기`} onClick={() => openPreview(d)}>
-                  미리보기
-                </button>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        <section className="card">
           <h2>타임라인</h2>
           {entries.length === 0 && <p className="note">아직 기록이 없어요. 위에서 음료를 눌러보세요.</p>}
           <ul className="timeline">
-            {entries.map((e) => (
-              <li key={e.id}>
-                <span className="when">{clockText(e.timeMin)} {e.name}<small>{amountText(e)}</small></span>
-                <span className={e.proteinG ? 'protein-text' : e.caffeineMg ? 'caffeine-text' : 'sugar-text'}>{timelineAmount(e)}</span>
-                <button type="button" aria-label={`${e.name} 기록 삭제`} onClick={() => removeEntry(e.id)}>삭제</button>
-              </li>
-            ))}
+            {entries.map((e) => {
+              const vessel = vesselSource(null, e)
+              return (
+                <li key={e.id}>
+                  <DrinkVessel drink={vessel} drankMl={e.drankMl} portion={e.portion} size="sm" />
+                  <span className="when">{clockText(e.timeMin)} {e.name}<small>{amountText(e)}</small></span>
+                  <span className={e.proteinG ? 'protein-text' : e.caffeineMg ? 'caffeine-text' : 'sugar-text'}>{timelineAmount(e)}</span>
+                  <button type="button" aria-label={`${e.name} 기록 삭제`} onClick={() => removeEntry(e.id)}>삭제</button>
+                </li>
+              )
+            })}
           </ul>
-          {PROFILE.bedtimeMin != null && summary.lateCaffeineCount > 0 && (
+          {profile.bedtimeMin != null && summary.lateCaffeineCount > 0 && (
             <p className="alert" role="status">
-              {fmtTime(cutoffMinutes(PROFILE.bedtimeMin))} 이후에 마신 카페인이 있어요. 오늘 밤 잠들기 어려울 수 있어요.
+              {fmtTime(cutoffMinutes(profile.bedtimeMin))} 이후에 마신 카페인이 있어요. 오늘 밤 잠들기 어려울 수 있어요.
             </p>
           )}
         </section>
@@ -319,20 +351,15 @@ export default function App() {
 
       {previewDrink && previewExpected && (
         <PreviewSheet drink={previewDrink} portion={portion} current={summary} expected={previewExpected}
-          profile={PROFILE} onPortion={setPortion} onCancel={closePreview} onConfirm={confirmPreview} />
+          profile={profile} onPortion={setPortion} onCancel={closePreview} onConfirm={confirmPreview} />
       )}
 
       <nav className="tabbar" aria-label="주요 화면">
         {NAV.map((item) => (
-          item.href ? (
-            <a key={item.id} href={item.href}
-              className={(item.id === 'home' && hash !== '#drinks' && hash !== '#catalog' && hash !== '#compare' && hash !== '#scan') || (item.id === 'drinks' && (hash === '#drinks' || hash === '#catalog' || hash === '#scan')) ? 'tab active' : 'tab'}
-              aria-current={((item.id === 'home' && hash !== '#drinks' && hash !== '#catalog' && hash !== '#compare' && hash !== '#scan') || (item.id === 'drinks' && (hash === '#drinks' || hash === '#catalog' || hash === '#scan'))) ? 'page' : undefined}>
-              {item.label}
-            </a>
-          ) : (
-            <span key={item.id} className="tab">{item.label}</span>
-          )
+          <a key={item.id} href={item.href} className={item.id === 'home' ? 'tab active' : 'tab'}
+            aria-current={item.id === 'home' ? 'page' : undefined}>
+            {item.label}
+          </a>
         ))}
       </nav>
     </div>

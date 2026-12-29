@@ -208,4 +208,21 @@ assert.strictEqual(adjacent.protein.status, 'unrecognized')
 assert.strictEqual(adjacent.sugar.fact.kind, 'exact')
 assert.strictEqual(adjacent.sugar.fact.value, 1.8)
 
+// 제품명에 '단백질'이 있어도 표의 단백질을 읽는다.
+const proteinName = parseLabelText('셀렉스 단백질 음료\n총 내용량 250 mL\n당류 3.5 g 4%\n단백질 20 g 36%')
+assert.strictEqual(proteinName.name, '셀렉스 단백질 음료')
+assert.strictEqual(proteinName.protein.fact.value, 20)
+const nameWithVolume = parseLabelText('고단백질 음료 250 mL\n단백질 20 g')
+assert.strictEqual(nameWithVolume.protein.fact.value, 20)
+
+// 표의 숫자가 깨졌으면 비워 두고 이유를 알려 준다.
+const brokenProtein = parseLabelText('셀렉스 단백질 음료\n총 내용량 250 mL\n단백질 208 36%')
+assert.strictEqual(brokenProtein.protein.fact.value, null)
+assert.ok(brokenProtein.warnings.some((w) => w.startsWith('단백질 숫자나 단위')))
+
+// 앞면 문구와 표의 값이 다르면 어느 쪽인지 고르지 않는다.
+const conflict = parseLabelText('단백질 20 g 함유\n100 mL당\n단백질 8 g')
+assert.strictEqual(conflict.protein.fact.value, null)
+assert.strictEqual(conflict.protein.status, 'unrecognized')
+
 console.log('labelParse tests passed')

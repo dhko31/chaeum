@@ -1,7 +1,17 @@
 import { useMemo, useState } from 'react'
-import { compareByVolume, compareDrinkChoices, formatCompareDelta, intakeFromDrink, parsePositiveMl, portionFromMl, remainingIntake } from './chaeum_core.js'
+import { compareByVolume, compareDrinkChoices, formatCompareDelta, intakeFromDrink, parsePositiveMl, portionFromMl, remainingIntake, sharedScale } from './chaeum_core.js'
 import { displayAmount, factText, scaleFact } from './nutrientFact.js'
+import { sharedVolumeMaxMl } from './containerViz.js'
+import { limitName } from './profile.js'
 import { CompareBars, ExpectedStack, NutrientChips, ProductDetails } from './NutrientViz.jsx'
+import DrinkVessel from './DrinkVessel.jsx'
+import IntakeSlider from './IntakeSlider.jsx'
+
+const EXPECTED_ROWS = [
+  { key: 'proteinG', label: '단백질', unit: 'g', kind: 'protein' },
+  { key: 'caffeineMg', label: '카페인', unit: 'mg', kind: 'caffeine' },
+  { key: 'sugarG', label: '총당류', unit: 'g', kind: 'sugar' },
+]
 
 const PORTIONS = [
   { value: 0.5, label: '반 잔' },
@@ -60,6 +70,7 @@ function PortionPicker({ drink, portion, onPortion, label, locked }) {
     <div className="compare-side">
       <h2>{label}</h2>
       <strong>{drink.name}{drink.sample && ' · 예시'}</strong>
+      <DrinkVessel drink={drink} drankMl={intake.drankMl} portion={portion} size="sm" />
       <NutrientChips drink={drink} portion={portion} compact />
       {drink.servingMl ? (
         <p className="note">한 잔 {drink.servingMl}mL · 선택 {intake.drankMl}mL</p>
@@ -79,6 +90,7 @@ function PortionPicker({ drink, portion, onPortion, label, locked }) {
               </button>
             ))}
           </div>
+          <IntakeSlider drink={drink} portion={portion} onPortion={onPortion} label={`${label} 용량 슬라이더`} />
           <label className="custom-ml">실제 마실 양 (mL)
             <span>
               <input value={custom} onChange={(e) => setCustom(e.target.value)} inputMode="decimal"
@@ -104,6 +116,7 @@ export default function CompareScreen({ drinks, entries, profile, onRecord, init
   const left = drinks.find((d) => d.id === leftId) || null
   const right = drinks.find((d) => d.id === rightId) || null
   const volume = parsePositiveMl(volumeMl)
+  const volumeMaxMl = left && right ? sharedVolumeMaxMl(left, right) : null
   const volumeCompare = basis === 'volume' && left && right ? compareByVolume(left, right, volume) : null
   const effectiveLeft = basis === 'labeled' ? 1 : basis === 'volume' ? volumeCompare?.leftPortion : leftPortion
   const effectiveRight = basis === 'labeled' ? 1 : basis === 'volume' ? volumeCompare?.rightPortion : rightPortion
@@ -150,9 +163,19 @@ export default function CompareScreen({ drinks, entries, profile, onRecord, init
           ))}
         </div>
         {basis === 'volume' && (
-          <label className="compare-select">동일 용량 (mL)
-            <input value={volumeMl} onChange={(e) => setVolumeMl(e.target.value)} inputMode="decimal" placeholder="예: 100" />
-          </label>
+          <>
+            <label className="compare-select">동일 용량 (mL)
+              <input value={volumeMl} onChange={(e) => setVolumeMl(e.target.value)} inputMode="decimal" placeholder="예: 100" />
+            </label>
+            {volumeMaxMl != null && volume != null && (
+              <IntakeSlider
+                label="동일 용량 슬라이더"
+                maxMl={volumeMaxMl}
+                valueMl={volume}
+                onMl={(next) => setVolumeMl(String(next))}
+              />
+            )}
+          </>
         )}
         <p className="note">지금 비교 기준 · {basisLabel}{basis === 'volume' && volume != null ? ` · ${volume}mL` : ''}</p>
       </section>
@@ -207,30 +230,31 @@ export default function CompareScreen({ drinks, entries, profile, onRecord, init
               + result.rightExpected.proteinMissingCount + result.rightExpected.caffeineMissingCount + result.rightExpected.sugarMissingCount) > 0 && (
               <p className="limit-mark">미확인·미만 표시가 있어 예상 합계는 확인된 값만 이어서 보여 줍니다.</p>
             )}
-            <ExpectedStack label={`${left.name} 후 단백질`} unit="g" kind="protein"
-              current={result.current.proteinG} added={result.nutrients.left.proteinG} expected={result.leftExpected.proteinG} />
-            <ExpectedStack label={`${left.name} 후 카페인`} unit="mg" kind="caffeine"
-              current={result.current.caffeineMg} added={result.nutrients.left.caffeineMg} expected={result.leftExpected.caffeineMg}
-              limit={result.leftExpected.caffeineLimitMg} />
-            <ExpectedStack label={`${left.name} 후 총당류`} unit="g" kind="sugar"
-              current={result.current.sugarG} added={result.nutrients.left.sugarG} expected={result.leftExpected.sugarG} />
-            <ExpectedStack label={`${right.name} 후 단백질`} unit="g" kind="protein"
-              current={result.current.proteinG} added={result.nutrients.right.proteinG} expected={result.rightExpected.proteinG} />
-            <ExpectedStack label={`${right.name} 후 카페인`} unit="mg" kind="caffeine"
-              current={result.current.caffeineMg} added={result.nutrients.right.caffeineMg} expected={result.rightExpected.caffeineMg}
-              limit={result.rightExpected.caffeineLimitMg} />
-            <ExpectedStack label={`${right.name} 후 총당류`} unit="g" kind="sugar"
-              current={result.current.sugarG} added={result.nutrients.right.sugarG} expected={result.rightExpected.sugarG} />
+            {EXPECTED_ROWS.map((row) => {
+              // 같은 성분끼리 붙이고 같은 눈금을 써야 막대 길이로 두 음료를 비교할 수 있다.
+              const limit = row.key === 'caffeineMg' ? result.current.caffeineLimitMg : undefined
+              const goal = row.key === 'proteinG' ? profile.proteinGoalG : null
+              const scale = sharedScale(result.leftExpected[row.key], result.rightExpected[row.key], limit, goal)
+              return (
+                <div key={row.key} className="expected-pair">
+                  <ExpectedStack label={`${left.name} 후 ${row.label}`} unit={row.unit} kind={row.kind} scale={scale} limit={limit}
+                    current={result.current[row.key]} added={result.nutrients.left[row.key]} expected={result.leftExpected[row.key]} />
+                  <ExpectedStack label={`${right.name} 후 ${row.label}`} unit={row.unit} kind={row.kind} scale={scale} limit={limit}
+                    current={result.current[row.key]} added={result.nutrients.right[row.key]} expected={result.rightExpected[row.key]} />
+                  <p className="note">두 막대는 같은 눈금 · 끝이 {displayAmount(scale)}{row.unit}</p>
+                </div>
+              )
+            })}
             <p className={result.leftExpected.overLimit ? 'note over-text' : 'note'}>
               {leftTitle}: {leftRemain.caffeineComplete
-                ? `확인된 카페인 합계 기준으로 권고량까지 ${leftRemain.caffeineRoomMg}mg`
-                : '미확인 카페인이 있어 남은 권고량을 정확히 계산할 수 없습니다'}
+                ? `확인된 카페인 합계 기준으로 ${limitName(profile)}까지 ${leftRemain.caffeineRoomMg}mg`
+                : '미확인 카페인이 있어 남은 양을 정확히 계산할 수 없습니다'}
               {leftRemain.proteinToGoalG != null ? ` · 단백질 목표까지 ${leftRemain.proteinToGoalG}g` : ''}
             </p>
             <p className={result.rightExpected.overLimit ? 'note over-text' : 'note'}>
               {rightTitle}: {rightRemain.caffeineComplete
-                ? `확인된 카페인 합계 기준으로 권고량까지 ${rightRemain.caffeineRoomMg}mg`
-                : '미확인 카페인이 있어 남은 권고량을 정확히 계산할 수 없습니다'}
+                ? `확인된 카페인 합계 기준으로 ${limitName(profile)}까지 ${rightRemain.caffeineRoomMg}mg`
+                : '미확인 카페인이 있어 남은 양을 정확히 계산할 수 없습니다'}
               {rightRemain.proteinToGoalG != null ? ` · 단백질 목표까지 ${rightRemain.proteinToGoalG}g` : ''}
             </p>
             {result.leftExpected.proteinMissingCount > result.current.proteinMissingCount && left.nutrientFacts?.proteinG?.kind !== 'lessThan' && (

@@ -1,3 +1,4 @@
+import { sharedScale } from './chaeum_core.js'
 import { displayAmount, factText, scaleFact } from './nutrientFact.js'
 import { conversionNotes, labeledAmountText } from './amountText.js'
 import { nutrientSourceText, sourceText } from './reliability.js'
@@ -97,7 +98,7 @@ export function CaffeineGauge({ value, limit, ratio, overLimit, incomplete, note
         <span>현재 {displayAmount(value)}mg</span>
         <span>참고 {limit}mg</span>
       </div>
-      {incomplete && <IncompleteMark>미확인·미만 표시가 있어 확인된 카페인만 더했습니다. 남은 권고량은 확정할 수 없습니다.</IncompleteMark>}
+      {incomplete && <IncompleteMark>미확인·미만 표시가 있어 확인된 카페인만 더했습니다. 남은 양은 확정할 수 없습니다.</IncompleteMark>}
       <p className={overLimit ? 'note over-text' : 'note'}>{note}</p>
     </div>
   )
@@ -111,10 +112,41 @@ export function SugarTotal({ value, incomplete }) {
         <span className="legend sugar">총당류</span>
       </div>
       <p className="sugar-amount">{displayAmount(value)}<small>g</small></p>
-      <p className="note">확인된 총당류 합계입니다. 참고 상한으로 환산하지 않습니다.</p>
       {incomplete && <IncompleteMark>미확인·미만 표시가 있어 확인된 총당류만 더했습니다. 실제 전체 섭취량과는 다를 수 있습니다.</IncompleteMark>}
-      <p className="note">라벨에 적힌 당류는 총당류입니다. WHO 유리당 권고는 하루 에너지의 10% 미만이며, 50g은 2,000kcal를 가정한 예시입니다. 사람마다 기준이 달라 이 합계와 바로 비교하지 않아요.</p>
+      <details className="details-fold">
+        <summary>당류 기준 설명</summary>
+        <p className="note">확인된 총당류 합계입니다. 참고 상한으로 환산하지 않습니다.</p>
+        <p className="note">라벨에 적힌 당류는 총당류입니다. WHO 유리당 권고는 하루 에너지의 10% 미만이며, 50g은 2,000kcal를 가정한 예시입니다. 사람마다 기준이 달라 이 합계와 바로 비교하지 않아요.</p>
+      </details>
     </div>
+  )
+}
+
+function TodayTile({ label, kind, value, unit, target, ratio, over }) {
+  return (
+    <div className={`today-tile ${kind}${over ? ' over' : ''}`}>
+      <span className="chip-label">{label}</span>
+      <strong>{displayAmount(value)}{unit}</strong>
+      {ratio != null && (
+        <div className="today-track" aria-hidden="true">
+          <div className={`today-fill ${kind}`} style={{ width: `${Math.min(Math.max(ratio, 0), 1) * 100}%` }} />
+        </div>
+      )}
+      <small>{target}</small>
+    </div>
+  )
+}
+
+// 홈 맨 위 요약. 음료 버튼과 한 화면에 보여, 누르면 세 값이 바뀌는 것을 바로 확인할 수 있다.
+export function TodaySummary({ summary, profile }) {
+  return (
+    <section className="today" aria-label="오늘 합계 요약">
+      <TodayTile label="단백질" kind="protein" value={summary.proteinG} unit="g" ratio={summary.proteinRatio}
+        target={profile.proteinGoalG == null ? <a href="#settings">목표 정하기</a> : `목표 ${profile.proteinGoalG}g`} />
+      <TodayTile label="카페인" kind="caffeine" value={summary.caffeineMg} unit="mg" ratio={summary.caffeineRatio}
+        over={summary.overLimit} target={summary.overLimit ? `${summary.caffeineLimitMg}mg 넘음` : `상한 ${summary.caffeineLimitMg}mg`} />
+      <TodayTile label="총당류" kind="sugar" value={summary.sugarG} unit="g" target="음료 합계" />
+    </section>
   )
 }
 
@@ -159,11 +191,11 @@ export function CompareBars({ label, unit, kind, leftName, rightName, leftFact, 
   )
 }
 
-export function ExpectedStack({ label, unit, kind, current, added, expected, limit, incomplete }) {
+export function ExpectedStack({ label, unit, kind, current, added, expected, limit, incomplete, scale: givenScale }) {
   const currentOk = current != null && Number.isFinite(current)
   const addedOk = added != null && Number.isFinite(added)
   const expectedOk = expected != null && Number.isFinite(expected)
-  const scale = Math.max(limit ?? 0, expectedOk ? expected : 0, currentOk ? current : 0, 1)
+  const scale = givenScale ?? sharedScale(limit, expected, current)
   const currentWidth = currentOk ? barWidth(current, scale) : 0
   const addedWidth = addedOk ? barWidth(added, scale) : 0
 
@@ -197,15 +229,25 @@ export function ProductDetails({ drink, source }) {
     <details className="details-fold">
       <summary>출처, 확인일, 원본 표기 및 환산 근거</summary>
       <div className="details-body">
-        {drink.volumeMl != null && <p className="note">총내용량 {drink.volumeMl}mL{drink.servingMl ? ` · 제공량 ${drink.servingMl}mL` : ''}{drink.nutritionBasisMl ? ` · 영양성분 기준 ${drink.nutritionBasisMl}mL` : ''}</p>}
+        {drink.kind === 'cafe' && (
+          <p className="note">
+            {drink.temperature === 'ice' ? 'ICE' : drink.temperature === 'hot' ? 'HOT' : '온도 미확인'}
+            {drink.sizeLabel ? ` · ${drink.sizeLabel}` : ''}
+            {drink.cupCapacityMl != null ? ` · 컵용량 ${drink.cupCapacityMl}mL` : ' · 컵용량 미확인'}
+            {drink.servingMl != null ? ` · 표시 제공량 ${drink.servingMl}mL` : ' · 표시 제공량 미확인'}
+            {drink.nutritionBasisLabel ? ` · 영양성분 기준 ${drink.nutritionBasisLabel}` : ''}
+          </p>
+        )}
+        {drink.kind !== 'cafe' && drink.volumeMl != null && <p className="note">총내용량 {drink.volumeMl}mL{drink.servingMl ? ` · 제공량 ${drink.servingMl}mL` : ''}{drink.nutritionBasisMl ? ` · 영양성분 기준 ${drink.nutritionBasisMl}mL` : ''}</p>}
         {labeledAmountText(drink) && <p className="note">{labeledAmountText(drink)}</p>}
         {notes.map((note) => (
           <p key={note.key} className="note">{note.method} · {note.convertedText} · {note.sourceLabel} · 확인일 {note.checkedAt}</p>
         ))}
         <p className="note">출처 {sourceText(source || drink.source)}</p>
-        <p className="note">단백질 {nutrientSourceText(drink, 'proteinG')}</p>
-        <p className="note">카페인 {nutrientSourceText(drink, 'caffeineMg')}</p>
-        <p className="note">총당류 {nutrientSourceText(drink, 'sugarG')}</p>
+        {(source || drink.source)?.url && <p className="note">출처 URL {(source || drink.source).url}</p>}
+        <p className="note">단백질 {nutrientSourceText(drink, 'proteinG')}{drink.nutrientSources?.proteinG?.url ? ` · ${drink.nutrientSources.proteinG.url}` : ''}</p>
+        <p className="note">카페인 {nutrientSourceText(drink, 'caffeineMg')}{drink.nutrientSources?.caffeineMg?.url ? ` · ${drink.nutrientSources.caffeineMg.url}` : ''}</p>
+        <p className="note">총당류 {nutrientSourceText(drink, 'sugarG')}{drink.nutrientSources?.sugarG?.url ? ` · ${drink.nutrientSources.sugarG.url}` : ''}</p>
       </div>
     </details>
   )

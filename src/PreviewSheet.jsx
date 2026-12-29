@@ -1,7 +1,10 @@
 import { useState } from 'react'
-import { intakeFromDrink, parsePositiveMl, portionFromMl, remainingIntake } from './chaeum_core.js'
+import { intakeFromDrink, parsePositiveMl, portionFromMl, remainingIntake, sharedScale } from './chaeum_core.js'
 import { factText, scaleFact } from './nutrientFact.js'
+import { limitName } from './profile.js'
 import { ExpectedStack, NutrientChips, ProductDetails } from './NutrientViz.jsx'
+import DrinkVessel from './DrinkVessel.jsx'
+import IntakeSlider from './IntakeSlider.jsx'
 
 const PORTIONS = [
   { value: 0.5, label: '반 잔' },
@@ -22,10 +25,10 @@ export default function PreviewSheet({
   const [custom, setCustom] = useState('')
   const [mlNote, setMlNote] = useState('')
   const caffeineNote = expected.overLimit
-    ? `이 양을 마시면 확인된 카페인 합계가 권고량 ${expected.caffeineLimitMg}mg을 넘습니다. 참고용 계산입니다.`
+    ? `이 양을 마시면 확인된 카페인 합계가 ${limitName(profile)} ${expected.caffeineLimitMg}mg을 넘습니다. 참고용 계산입니다.`
     : remain.caffeineComplete
-      ? `확인된 카페인 합계 기준으로 권고량까지 ${remain.caffeineRoomMg}mg 남아 있습니다.`
-      : '미확인 카페인이 있어 남은 권고량을 정확히 계산할 수 없습니다. 확인된 합계만 보여 줍니다.'
+      ? `확인된 카페인 합계 기준으로 ${limitName(profile)}까지 ${remain.caffeineRoomMg}mg 남아 있습니다.`
+      : '미확인 카페인이 있어 남은 양을 정확히 계산할 수 없습니다. 확인된 합계만 보여 줍니다.'
 
   function applyCustomMl() {
     if (!(drink.servingMl > 0)) {
@@ -48,10 +51,13 @@ export default function PreviewSheet({
         <div className="sheet-handle" />
         <h2 id="preview-title">{drink.name} 미리보기</h2>
         <p className="note">
-          {drink.servingMl ? `제공량 ${drink.servingMl}mL · 지금 선택 ${previewDrink.drankMl}mL` : '용량 미확인'}
-          {drink.volumeMl ? ` · 총내용량 ${drink.volumeMl}mL` : ''}
+          {drink.kind === 'cafe'
+            ? `${drink.temperature === 'ice' ? 'ICE' : drink.temperature === 'hot' ? 'HOT' : '온도 미확인'}${drink.sizeLabel ? ` · ${drink.sizeLabel}` : ''}${drink.cupCapacityMl != null ? ` · 컵용량 ${drink.cupCapacityMl}mL` : ''} · 표시 제공량 미확인 · 컵용량은 액체 용량으로 쓰지 않음`
+            : (drink.servingMl ? `제공량 ${drink.servingMl}mL · 지금 선택 ${previewDrink.drankMl}mL` : '용량 미확인')}
+          {drink.kind !== 'cafe' && drink.volumeMl ? ` · 총내용량 ${drink.volumeMl}mL` : ''}
           {drink.sample && ' · 예시'}
         </p>
+        <DrinkVessel drink={drink} drankMl={previewDrink.drankMl} portion={portion} />
         <NutrientChips drink={drink} portion={portion} />
         <ProductDetails drink={drink} />
 
@@ -66,6 +72,8 @@ export default function PreviewSheet({
           ))}
         </div>
 
+        <IntakeSlider drink={drink} portion={portion} onPortion={onPortion} />
+
         <label className="custom-ml">실제 마신 양 (mL)
           <span>
             <input value={custom} onChange={(e) => setCustom(e.target.value)} inputMode="decimal"
@@ -78,7 +86,7 @@ export default function PreviewSheet({
 
         <p className="note">진한 막대는 지금 기록, 연한 막대는 이 음료를 더했을 때의 추가량입니다.</p>
         <ExpectedStack label="단백질" unit="g" kind="protein"
-          current={current.proteinG} added={previewDrink.proteinG} expected={expected.proteinG}
+          current={current.proteinG} added={previewDrink.proteinG} expected={expected.proteinG} scale={sharedScale(expected.proteinG, profile.proteinGoalG)}
           incomplete={expected.proteinMissingCount > 0} />
         <ExpectedStack label="카페인" unit="mg" kind="caffeine"
           current={current.caffeineMg} added={previewDrink.caffeineMg} expected={expected.caffeineMg}

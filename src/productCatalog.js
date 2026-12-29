@@ -1,7 +1,10 @@
+import { CAFE_FIELDS, CATALOG_RESEARCH } from './cafeCatalog.js'
 import { NUTRIENT_KEYS, normalizeDrink } from './drinkModel.js'
 import {
   convertFact, exactFact, factText, lessThanFact, missingFact, notDetectedFact, numericFromFact,
 } from './nutrientFact.js'
+
+export { CATALOG_RESEARCH }
 
 export const CATALOG_CHECKED_AT = '2026-12-30'
 
@@ -273,6 +276,7 @@ export const PRODUCT_CATALOG = [
     sourceLabel: '매일유업 공식 제품 가이드',
     sourceUrl: 'https://productguide.maeil.com/products/ep-45764068c2e8',
   }),
+  ...CAFE_FIELDS.map(product),
 ]
 
 function conversionNote(key, labeled, converted, fromMl, toMl, source) {
@@ -291,8 +295,22 @@ function conversionNote(key, labeled, converted, fromMl, toMl, source) {
 }
 
 // 카탈로그 제품을 기존 내 음료 형태로 바꾼다. 영양 계산은 drinkModel·chaeum_core를 그대로 쓴다.
+export function catalogMetaText(item) {
+  if (item?.kind === 'cafe') {
+    const temperature = item.temperature === 'ice' ? 'ICE' : item.temperature === 'hot' ? 'HOT' : '온도 미확인'
+    const cup = item.cupCapacityMl != null ? `컵용량 ${item.cupCapacityMl}mL` : '컵용량 미확인'
+    const serving = item.servingMl != null ? `표시 제공량 ${item.servingMl}mL` : `표시 제공량 ${item.labeledServing || '미확인'}`
+    const basis = item.nutritionBasisLabel || '영양성분 기준 미확인'
+    return [item.brand, CATEGORY_LABELS[item.category], temperature, item.sizeLabel, cup, serving, basis]
+      .filter(Boolean)
+      .join(' · ')
+  }
+  return `${item.brand} · ${CATEGORY_LABELS[item.category]} · 총내용량 ${item.volumeMl}mL · 제공량 ${item.servingMl}mL`
+}
+
 export function productToDrink(item) {
-  const servingMl = item.servingMl ?? item.volumeMl ?? null
+  // 카페 컵용량은 액체 제공량이 아니므로 servingMl로 옮기지 않는다.
+  const servingMl = item.kind === 'cafe' ? (item.servingMl ?? null) : (item.servingMl ?? item.volumeMl ?? null)
   const basisMl = item.nutritionBasisMl ?? servingMl
   const caffeineBasisMl = item.caffeineBasisMl ?? basisMl
   const labeledFacts = item.labeledFacts ?? labeledFactsOf(item)
@@ -309,7 +327,7 @@ export function productToDrink(item) {
   return normalizeDrink({
     id: item.id,
     catalogId: item.id,
-    name: item.name,
+    name: item.kind === 'cafe' && item.version ? `${item.name} · ${item.version}` : item.name,
     manufacturer: item.manufacturer ?? null,
     brand: item.brand ?? null,
     category: item.category,
@@ -317,6 +335,12 @@ export function productToDrink(item) {
     volumeMl: item.volumeMl ?? null,
     servingMl,
     version: item.version ?? null,
+    kind: item.kind ?? null,
+    temperature: item.temperature ?? null,
+    sizeLabel: item.sizeLabel ?? null,
+    cupCapacityMl: item.cupCapacityMl ?? null,
+    labeledServing: item.labeledServing ?? null,
+    nutritionBasisLabel: item.nutritionBasisLabel ?? null,
     proteinG: numericFromFact(nutrientFacts.proteinG),
     sugarG: numericFromFact(nutrientFacts.sugarG),
     caffeineMg: numericFromFact(nutrientFacts.caffeineMg),
@@ -333,12 +357,20 @@ export function productToDrink(item) {
   })
 }
 
+// 'cafe'는 음료 종류가 아니라 판매처 구분이라 kind로 고른다. 나머지 분류는 category로 고른다.
+function inCategory(item, category) {
+  if (!category || category === 'all') return true
+  return category === 'cafe' ? item.kind === 'cafe' : item.category === category
+}
+
+export const CAFE_BRANDS = [...new Set(PRODUCT_CATALOG.filter((item) => item.kind === 'cafe').map((item) => item.brand))]
+
 export function searchCatalog(products, { query = '', category = 'all' } = {}) {
   const q = query.trim().toLowerCase()
   return products.filter((item) => {
-    if (category && category !== 'all' && item.category !== category) return false
+    if (!inCategory(item, category)) return false
     if (!q) return true
-    return [item.name, item.brand, item.manufacturer, item.version]
+    return [item.name, item.brand, item.manufacturer, item.version, item.temperature, item.sizeLabel]
       .some((value) => String(value || '').toLowerCase().includes(q))
   })
 }

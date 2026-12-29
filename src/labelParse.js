@@ -42,23 +42,34 @@ function clipNutrientSnippet(snippet, names) {
   return (stop >= 0 ? snippet.slice(0, nameMatch[0].length + stop) : snippet).trim()
 }
 
-function findNutrientSnippet(text, names) {
-  const nameRe = new RegExp(`(?:${names})`)
+// 성분 이름이 나온 곳을 모두 모은다. '단백질 음료' 같은 제품명이 표보다 먼저 나올 수 있다.
+function findNutrientSnippets(text, names) {
+  const found = []
   for (const line of linesOf(text)) {
-    const index = line.search(nameRe)
-    if (index >= 0) return clipNutrientSnippet(line.slice(index), names)
+    for (const match of line.matchAll(new RegExp(`(?:${names})`, 'g'))) {
+      found.push(clipNutrientSnippet(line.slice(match.index), names))
+    }
   }
-  const flat = compact(text)
-  const index = flat.search(nameRe)
-  if (index < 0) return null
-  return clipNutrientSnippet(flat.slice(index), names)
+  return found
+}
+
+function sameFact(a, b) {
+  return a.kind === b.kind && a.value === b.value && a.lessThan === b.lessThan
+}
+
+// 읽힌 값이 하나면 그 값을 쓴다. 서로 다른 값이 읽히면 고르지 않고 비워 둔다.
+function parseNutrient(text, names, unit, basisMl) {
+  const results = findNutrientSnippets(text, names).map((snippet) => parseSnippet(snippet, unit, basisMl))
+  const read = results.filter((item) => item.status === 'ok')
+  if (read.length > 0) {
+    if (read.every((item) => sameFact(item.fact, read[0].fact))) return read[0]
+    return nutrientUnrecognized(unit, basisMl, read.map((item) => item.raw).join(' / '))
+  }
+  return results.find((item) => item.status === 'unrecognized') ?? nutrientMissing(unit, basisMl)
 }
 
 // 단위가 분명한 값만 읽는다. g가 8로 보이거나 소수점이 빠진 숫자는 추정하지 않는다.
-function parseNutrient(text, names, unit, basisMl) {
-  const snippet = findNutrientSnippet(text, names)
-  if (!snippet) return nutrientMissing(unit, basisMl)
-
+function parseSnippet(snippet, unit, basisMl) {
   if (/불검출/.test(snippet)) {
     return { fact: notDetectedFact(unit, basisMl), status: 'ok', raw: snippet }
   }
@@ -86,8 +97,7 @@ function parseNutrient(text, names, unit, basisMl) {
 }
 
 function parseCaffeine(text) {
-  const snippet = findNutrientSnippet(text, '카페인(?:\\s*함량)?')
-  if (!snippet) return { ...nutrientMissing('mg', null), basisMl: null }
+  if (findNutrientSnippets(text, '카페인(?:\\s*함량)?').length === 0) return { ...nutrientMissing('mg', null), basisMl: null }
 
   const basisMatch = compact(text).match(new RegExp(`카페인(?:\\s*함량)?[^\\d\\n]{0,16}${NUM}\\s*${ML}\\s*당`))
   const basisMl = basisMatch ? Number(basisMatch[1]) : null
@@ -98,8 +108,10 @@ function parseCaffeine(text) {
 function parseName(text) {
   const skip = /^(영양정보|영양성분|nutrition facts?)$/i
   const nutrientLine = /내용량|제공량|단백질|당류|카페인|나트륨|지방|탄수화물|콜레스테롤|트랜스/
+  // '셀렉스 단백질 음료'처럼 성분 이름이 든 제품명은 숫자 없이 음료 종류로 끝날 때만 이름으로 본다.
+  const productName = /^\D*(?:음료|드링크|두유|우유|라떼|커피|쉐이크|셰이크)$/
   for (const line of linesOf(text)) {
-    if (skip.test(line) || nutrientLine.test(line)) continue
+    if (skip.test(line) || (nutrientLine.test(line) && !productName.test(line))) continue
     if (line.length < 2 || line.length > 40) continue
     if (/^[\d\s.]+$/.test(line)) continue
     return line

@@ -206,4 +206,9 @@ assert.strictEqual(c.compareByVolume(small, large, 0).comparable, false);
 assert.strictEqual(c.compareByVolume(small, large, null).comparable, false);
 assert.strictEqual(c.parsePositiveMl(''), null);
 
+// 공통 눈금: 20g과 9g을 같은 눈금에 놓으면 9g 막대는 45%다
+assert.strictEqual(c.sharedScale(20, 9, undefined, null), 20);
+assert.strictEqual(c.sharedScale(132, 80, 400), 400);
+assert.strictEqual(c.sharedScale(0, 0), 1);
+
 console.log('모든 테스트 통과');

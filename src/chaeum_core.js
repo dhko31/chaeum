@@ -197,6 +197,11 @@ function dailySummary(entries, profile) {
   };
 }
 
+// 나란히 볼 막대의 공통 눈금. 두 음료의 예상 합계와 기준값 중 가장 큰 값을 100%로 둔다.
+function sharedScale(...values) {
+  return Math.max(1, ...values.filter((v) => Number.isFinite(v)));
+}
+
 // 보조 함수
 function round1(x) { return Math.round(x * 10) / 10; }
 function mod(a, n) { return ((a % n) + n) % n; }
@@ -212,5 +217,5 @@ export {
   cutoffMinutes, isLateCaffeine, dailySummary, fmtTime,
   knownNutrient, scaleNutrient, portionFromMl, parsePositiveMl, intakeFromDrink,
   previewDailySummary, compareDrinkNutrients, compareDrinkChoices, compareByVolume, remainingIntake,
-  formatCompareDelta
+  formatCompareDelta, sharedScale
 };

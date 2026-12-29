@@ -3,7 +3,7 @@ import { applyDrinkEdit, normalizeDrink, normalizeDrinks } from './drinkModel.js
 import { compareByVolume, compareDrinkNutrients, dailySummary, intakeFromDrink, previewDailySummary } from './chaeum_core.js'
 import { factText } from './nutrientFact.js'
 import {
-  PRODUCT_CATALOG, addCatalogDrink, findCatalogDrink, productToDrink, searchCatalog,
+  CAFE_BRANDS, CATALOG_RESEARCH, PRODUCT_CATALOG, addCatalogDrink, catalogMetaText, findCatalogDrink, productToDrink, searchCatalog,
 } from './productCatalog.js'
 
 const oldUserDrink = normalizeDrink({
@@ -146,9 +146,6 @@ for (const item of PRODUCT_CATALOG) {
   assert.ok(item.manufacturer)
   assert.ok(item.brand)
   assert.ok(item.version)
-  assert.ok(item.volumeMl > 0)
-  assert.ok(item.servingMl > 0)
-  assert.ok(item.nutritionBasisMl > 0)
   assert.ok(item.labeledFacts.proteinG)
   assert.ok(item.labeledFacts.caffeineMg)
   assert.ok(item.labeledFacts.sugarG)
@@ -158,6 +155,60 @@ for (const item of PRODUCT_CATALOG) {
   const drink = productToDrink(item)
   assert.ok(drink.labeledFacts)
   assert.ok(drink.nutrientFacts)
+  if (item.kind === 'cafe') {
+    assert.strictEqual(item.volumeMl, null)
+    assert.strictEqual(item.servingMl, null)
+    assert.strictEqual(item.nutritionBasisMl, null)
+    assert.ok(item.cupCapacityMl > 0)
+    assert.ok(item.temperature === 'hot' || item.temperature === 'ice')
+    assert.ok(item.nutritionBasisLabel)
+    assert.strictEqual(drink.servingMl, null)
+    assert.strictEqual(drink.volumeMl, null)
+    assert.notStrictEqual(drink.servingMl, item.cupCapacityMl)
+    assert.ok(catalogMetaText(item).includes('컵용량'))
+    assert.ok(catalogMetaText(item).includes('표시 제공량'))
+  } else {
+    assert.ok(item.volumeMl > 0)
+    assert.ok(item.servingMl > 0)
+    assert.ok(item.nutritionBasisMl > 0)
+  }
 }
+
+const cafeBrands = ['스타벅스', '메가MGC커피', '컴포즈커피']
+for (const brand of cafeBrands) {
+  const items = PRODUCT_CATALOG.filter((item) => item.brand === brand)
+  assert.ok(items.length >= 5 && items.length <= 10)
+}
+
+const icedLatte = productToDrink(PRODUCT_CATALOG.find((item) => item.id === 'starbucks-caffe-latte-ice-tall'))
+assert.strictEqual(icedLatte.proteinG, 6)
+assert.strictEqual(icedLatte.sugarG, 9)
+assert.strictEqual(icedLatte.caffeineMg, 75)
+assert.strictEqual(icedLatte.cupCapacityMl, 355)
+assert.strictEqual(intakeFromDrink(icedLatte, 1).proteinG, 6)
+assert.strictEqual(intakeFromDrink(icedLatte, 1).drankMl, null)
+
+const composeAmericano = productToDrink(PRODUCT_CATALOG.find((item) => item.id === 'compose-americano-hot-591'))
+assert.strictEqual(composeAmericano.proteinG, 0.83)
+assert.strictEqual(composeAmericano.caffeineMg, 185.81)
+assert.strictEqual(composeAmericano.sugarG, null)
+assert.strictEqual(composeAmericano.nutrientSources.sugarG.reliability, 'unverified')
+assert.strictEqual(composeAmericano.nutrientFacts.sugarG.kind, 'missing')
+
+const soyVsCafe = compareDrinkNutrients(productToDrink(soy190), icedLatte, 1, 1)
+assert.strictEqual(soyVsCafe.protein.comparable, true)
+assert.ok(Math.abs(soyVsCafe.protein.delta - (6 - 9)) < 1e-10)
+const volumeBlocked = compareByVolume(productToDrink(soy190), icedLatte, 100)
+assert.strictEqual(volumeBlocked.comparable, false)
+
+assert.ok(searchCatalog(PRODUCT_CATALOG, { query: '스타벅스' }).length >= 5)
+// 카페 메뉴만 모아 볼 수 있고, 브랜드로 좁힐 수 있다.
+const cafeOnly = searchCatalog(PRODUCT_CATALOG, { category: 'cafe' })
+assert.deepStrictEqual([...new Set(cafeOnly.map((item) => item.brand))], CAFE_BRANDS)
+assert.ok(CAFE_BRANDS.length >= 3 && !CAFE_BRANDS.includes('매일두유'))
+assert.ok(searchCatalog(PRODUCT_CATALOG, { category: 'cafe', query: '컴포즈커피' }).every((item) => item.brand === '컴포즈커피'))
+assert.ok(searchCatalog(PRODUCT_CATALOG, { query: 'ICE' }).some((item) => item.brand === '메가MGC커피'))
+assert.ok(CATALOG_RESEARCH.some((row) => row.item.includes('총당류')))
+assert.ok(CATALOG_RESEARCH.every((row) => row.reason && row.brand && row.item))
 
 console.log('제품 카탈로그 테스트 통과')

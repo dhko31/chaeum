@@ -1,8 +1,10 @@
 // 저장 담당: 이 브라우저 안(localStorage)에만 저장한다. 서버로 보내지 않는다.
 import { normalizeDrinks } from './drinkModel.js'
+import { normalizeProfile } from './profile.js'
 
 export const ENTRIES_KEY = 'chaeum.entries.v1' // 마신 기록
 export const DRINKS_KEY = 'chaeum.drinks.v1'   // 내 음료 목록
+export const PROFILE_KEY = 'chaeum.profile.v1' // 개인 설정
 
 const SAMPLE_SOURCE = { label: '화면 확인용 예시 값', url: null, checkedAt: null, reliability: 'estimated' }
 
@@ -33,7 +35,15 @@ function readList(key, fallback) {
 export const loadEntries = () => readList(ENTRIES_KEY, [])
 export const loadDrinks = () => normalizeDrinks(readList(DRINKS_KEY, SAMPLE_DRINKS))
 
-// 목록 저장하기: 성공하면 true, 브라우저가 막으면 false
+export function loadProfile() {
+  try {
+    return normalizeProfile(JSON.parse(localStorage.getItem(PROFILE_KEY)))
+  } catch {
+    return normalizeProfile(null)
+  }
+}
+
+// 목록과 설정 저장하기: 성공하면 true, 브라우저가 막으면 false
 export function saveList(key, list) {
   try {
     localStorage.setItem(key, JSON.stringify(list))

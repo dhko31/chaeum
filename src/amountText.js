@@ -33,15 +33,17 @@ export function intakeAmountText(drink, portion = 1) {
   })
 }
 
-function labeledPart(label, fact, unit) {
-  const basis = fact?.basisMl ? ` · ${fact.basisMl}mL 기준` : ''
-  return `${label} ${factText(fact, unit)}${basis}`
+function labeledPart(label, fact, unit, basisLabel) {
+  const shown = fact?.kind === 'exact' && fact.labeledText ? fact.labeledText : factText(fact, unit)
+  const basis = fact?.basisMl ? ` · ${fact.basisMl}mL 기준` : basisLabel ? ` · ${basisLabel}` : ''
+  return `${label} ${shown}${basis}`
 }
 
 export function labeledAmountText(drink) {
   const facts = drink?.labeledFacts
   if (!facts) return null
-  return `원본 표시 · ${labeledPart('단백질', facts.proteinG, 'g')} · ${labeledPart('카페인', facts.caffeineMg, 'mg')} · ${labeledPart('당류', facts.sugarG, 'g')}`
+  const basisLabel = drink?.nutritionBasisLabel || null
+  return `원본 표시 · ${labeledPart('단백질', facts.proteinG, 'g', basisLabel)} · ${labeledPart('카페인', facts.caffeineMg, 'mg', basisLabel)} · ${labeledPart('당류', facts.sugarG, 'g', basisLabel)}`
 }
 
 export function conversionNotes(drink) {
