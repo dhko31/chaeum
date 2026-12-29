@@ -92,7 +92,17 @@ function nutrientDelta(left, right, leftFact, rightFact) {
     return { comparable: false, delta: null, notDetected: true };
   }
   if (!knownNutrient(left) || !knownNutrient(right)) return { comparable: false, delta: null };
-  return { comparable: true, delta: round1(Number(right) - Number(left)) };
+  const delta = Number(right) - Number(left);
+  return { comparable: true, delta, displayDelta: round1(delta) };
+}
+
+function formatCompareDelta(item, unit) {
+  if (!item?.comparable) return null;
+  if (item.notDetected) return '같음 · 불검출';
+  if (item.delta === 0) return '같음';
+  if (round1(item.delta) === 0) return '표시 정밀도 미만';
+  const shown = item.displayDelta ?? round1(item.delta);
+  return `${shown > 0 ? '+' : ''}${shown}${unit}`;
 }
 
 // 두 음료의 영양성분 차이. 미입력이 있으면 그 항목은 비교하지 않는다.
@@ -201,5 +211,6 @@ export {
   proteinPer100ml, proteinConsumed, pricePerProteinGram,
   cutoffMinutes, isLateCaffeine, dailySummary, fmtTime,
   knownNutrient, scaleNutrient, portionFromMl, parsePositiveMl, intakeFromDrink,
-  previewDailySummary, compareDrinkNutrients, compareDrinkChoices, compareByVolume, remainingIntake
+  previewDailySummary, compareDrinkNutrients, compareDrinkChoices, compareByVolume, remainingIntake,
+  formatCompareDelta
 };

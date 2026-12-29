@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { compareByVolume, compareDrinkChoices, intakeFromDrink, parsePositiveMl, portionFromMl, remainingIntake } from './chaeum_core.js'
+import { compareByVolume, compareDrinkChoices, formatCompareDelta, intakeFromDrink, parsePositiveMl, portionFromMl, remainingIntake } from './chaeum_core.js'
 import { displayAmount, factText, scaleFact } from './nutrientFact.js'
 import { CompareBars, ExpectedStack, NutrientChips, ProductDetails } from './NutrientViz.jsx'
 
@@ -27,9 +27,7 @@ function deltaText(item, unit, leftFact, rightFact) {
     if (leftFact?.kind === 'notDetected' || rightFact?.kind === 'notDetected' || item.notDetected) return '비교 불가 · 불검출'
     return '비교 불가 · 미입력'
   }
-  if (item.notDetected) return '같음 · 불검출'
-  if (item.delta === 0) return '같음'
-  return `${item.delta > 0 ? '+' : ''}${item.delta}${unit}`
+  return formatCompareDelta(item, unit)
 }
 
 function choiceLabel(drink, portion, side) {

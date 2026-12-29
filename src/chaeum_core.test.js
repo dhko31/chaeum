@@ -69,7 +69,7 @@ const compared = c.compareDrinkNutrients(
   { name: '두유', proteinG: 9, sugarG: 5, caffeineMg: 0 },
   { name: '라떼', proteinG: 5, sugarG: null, caffeineMg: 50 }
 );
-assert.deepStrictEqual(compared.protein, { comparable: true, delta: -4 });
+assert.deepStrictEqual(compared.protein, { comparable: true, delta: -4, displayDelta: -4 });
 assert.deepStrictEqual(compared.sugar, { comparable: false, delta: null });
 
 const remain = c.remainingIntake(preview, { proteinGoalG: 65 });
@@ -149,7 +149,7 @@ assert.deepStrictEqual(
   [choice.nutrients.left.proteinG, choice.nutrients.right.proteinG, choice.nutrients.right.drankMl],
   [9, 2.5, 150]
 );
-assert.deepStrictEqual(choice.nutrients.protein, { comparable: true, delta: -6.5 });
+assert.deepStrictEqual(choice.nutrients.protein, { comparable: true, delta: -6.5, displayDelta: -6.5 });
 assert.deepStrictEqual(choice.nutrients.sugar, { comparable: false, delta: null });
 assert.deepStrictEqual(
   [choice.leftExpected.proteinG, choice.leftExpected.sugarG, choice.rightExpected.proteinG, choice.rightExpected.sugarMissingCount],
@@ -182,9 +182,9 @@ const zeroVsMissing = c.compareDrinkNutrients(
   { name: '아메리카노', proteinG: 0, sugarG: 0, caffeineMg: 132 },
   { name: '수제', proteinG: 0, sugarG: null, caffeineMg: 0 }
 );
-assert.deepStrictEqual(zeroVsMissing.protein, { comparable: true, delta: 0 });
+assert.deepStrictEqual(zeroVsMissing.protein, { comparable: true, delta: 0, displayDelta: 0 });
 assert.deepStrictEqual(zeroVsMissing.sugar, { comparable: false, delta: null });
-assert.deepStrictEqual(zeroVsMissing.caffeine, { comparable: true, delta: -132 });
+assert.deepStrictEqual(zeroVsMissing.caffeine, { comparable: true, delta: -132, displayDelta: -132 });
 
 // 동일 용량 비교는 기존 섭취량 계산을 재사용한다
 const large = { name: '대용량', proteinG: 9.5, sugarG: 2, caffeineMg: 0, servingMl: 200 };
@@ -197,7 +197,10 @@ assert.deepStrictEqual(
 );
 assert.ok(Math.abs(sameVolume.nutrients.left.proteinG - (9 / 190) * 100) < 1e-10);
 assert.ok(Math.abs(sameVolume.nutrients.right.proteinG - 4.75) < 1e-10);
-assert.deepStrictEqual(sameVolume.nutrients.protein, { comparable: true, delta: 0 });
+assert.ok(Math.abs(sameVolume.nutrients.protein.delta - (4.75 - (9 / 190) * 100)) < 1e-10);
+assert.strictEqual(sameVolume.nutrients.protein.displayDelta, 0);
+assert.strictEqual(c.formatCompareDelta(sameVolume.nutrients.protein, 'g'), '표시 정밀도 미만');
+assert.notStrictEqual(sameVolume.nutrients.protein.delta, 0);
 assert.strictEqual(c.compareByVolume({ name: '용량없음', proteinG: 1 }, large, 100).comparable, false);
 assert.strictEqual(c.compareByVolume(small, large, 0).comparable, false);
 assert.strictEqual(c.compareByVolume(small, large, null).comparable, false);
