@@ -1,0 +1,84 @@
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: #f5f6f3;
+  color: #1a1d1a;
+  font-family: 'Apple SD Gothic Neo', 'Noto Sans KR', 'Noto Sans CJK KR', system-ui, sans-serif;
+  word-break: keep-all;
+}
+h1, h2, p, ul { margin: 0; padding: 0; }
+h1 { font-size: 24px; }
+h2 { font-size: 15px; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible, a:focus-visible { outline: 3px solid #1e6b52; outline-offset: 2px; }
+
+.shell { min-height: 100dvh; }
+.app { max-width: 430px; margin: 0 auto; padding: 28px 20px 120px; display: flex; flex-direction: column; gap: 14px; }
+.date, .note { font-size: 13px; color: #5b625c; }
+.note.over-text { color: #b91c1c; }
+.card { background: #fff; border-radius: 16px; padding: 16px 18px; display: flex; flex-direction: column; gap: 14px; }
+.row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+
+.gauge { display: flex; flex-direction: column; gap: 8px; }
+.value { font-size: 15px; font-weight: 700; }
+.value small { font-size: 15px; font-weight: 400; color: #5b625c; }
+.track { height: 10px; border-radius: 5px; background: #e3e7e2; overflow: hidden; }
+.fill { height: 100%; border-radius: 5px; transition: width 0.3s; }
+.fill.protein { background: #1e6b52; }
+.fill.caffeine { background: #b45309; }
+.fill.sugar { background: #7c3aed; }
+.fill.over { background: #b91c1c; }
+
+.drinks { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.drinks button { min-height: 60px; padding: 8px 12px; border: 1px solid #cbd2ca; border-radius: 12px; background: #fff; text-align: left; display: flex; flex-direction: column; justify-content: center; gap: 2px; }
+.drinks button:active { background: #eaf2ee; }
+.drinks strong { font-size: 14px; }
+.drinks span { font-size: 12px; line-height: 1.4; }
+.protein-text { color: #1e6b52; }
+.caffeine-text { color: #b45309; }
+
+.timeline, .list { list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.timeline li, .list li { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+.when, .what { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.when small, .what small { font-size: 12px; color: #5b625c; }
+.timeline button, .list button { min-width: 44px; min-height: 44px; border: 0; background: none; font-size: 13px; color: #5b625c; }
+
+.alert { font-size: 13px; line-height: 1.5; background: #fff4e5; border-radius: 10px; padding: 10px 12px; }
+.alert.over { background: #fdecec; }
+.alert.ok { background: #eaf2ee; }
+
+a { color: #1e6b52; font-size: 13px; font-weight: 700; text-decoration: none; }
+.back { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; }
+
+form label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #3f4540; }
+form input:not([type='radio']) { height: 46px; width: 100%; padding: 0 12px; border: 1px solid #aab2a9; border-radius: 10px; background: #fff; color: #1a1d1a; font: inherit; font-size: 16px; }
+form input:focus-visible { outline: 3px solid #1e6b52; outline-offset: 1px; }
+fieldset { margin: 0; padding: 0; border: 0; display: flex; flex-wrap: wrap; gap: 0 18px; }
+legend { padding: 0; font-size: 13px; color: #3f4540; }
+fieldset label { flex-direction: row; align-items: center; min-height: 44px; font-size: 14px; }
+fieldset input { width: 18px; height: 18px; accent-color: #1e6b52; }
+.primary { min-height: 50px; border: 0; border-radius: 12px; background: #1e6b52; color: #fff; font-weight: 700; }
+.plain { min-height: 44px; border: 0; background: none; color: #5b625c; }
+
+.tabbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  max-width: 430px;
+  margin: 0 auto;
+  padding: 10px 8px calc(10px + env(safe-area-inset-bottom));
+  background: #fff;
+  border-top: 1px solid #e3e7e2;
+}
+.tab { text-align: center; font-size: 12px; color: #8a918b; padding: 8px 0; }
+.tab.active { color: #1e6b52; font-weight: 700; }
+
+@media (max-width: 360px) {
+  .app { padding-left: 14px; padding-right: 14px; }
+  .card { padding: 14px; }
+  .drinks { grid-template-columns: 1fr; }
+  .value, .value small { font-size: 14px; }
+}
