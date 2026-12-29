@@ -1,0 +1,122 @@
+import { useState } from 'react'
+import { amountText } from './amountText.js'
+import { intakeFromDrink, portionFromMl, remainingIntake } from './chaeum_core.js'
+
+const PORTIONS = [
+  { value: 0.5, label: '반 잔' },
+  { value: 1, label: '한 잔' },
+  { value: 2, label: '두 잔' },
+]
+
+const RELIABILITY_TEXT = {
+  official: '공식 표기',
+  label: '제품 라벨',
+  public: '공공 자료',
+  secondary: '2차 자료',
+  estimated: '추정·예시',
+  user: '직접 입력',
+}
+
+function sugarText(value) {
+  return value == null ? '미입력' : `${value}g`
+}
+
+export default function PreviewSheet({
+  drink, portion, current, expected, profile, onPortion, onCancel, onConfirm,
+}) {
+  const previewDrink = intakeFromDrink(drink, portion)
+  const remain = remainingIntake(expected, profile)
+  const [custom, setCustom] = useState('')
+  const caffeineNote = expected.overLimit
+    ? `이 양을 마시면 카페인 합계가 권고량 ${expected.caffeineLimitMg}mg을 넘습니다. 참고용 계산입니다.`
+    : `카페인 권고량까지 ${remain.caffeineRoomMg}mg 남아 있습니다.`
+
+  function applyCustomMl() {
+    const next = portionFromMl(drink.servingMl, Number(custom))
+    if (next != null && next > 0) onPortion(next)
+  }
+
+  return (
+    <div className="sheet-root">
+      <button type="button" className="sheet-backdrop" aria-label="미리보기 닫기" onClick={onCancel} />
+      <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="preview-title">
+        <div className="sheet-handle" />
+        <h2 id="preview-title">{drink.name} 미리보기</h2>
+        <p className="note">{amountText(previewDrink)}{drink.sample && ' · 예시'}</p>
+        {drink.servingMl && (
+          <p className="note">한 잔 기준 {drink.servingMl}mL · 지금 선택 {previewDrink.drankMl}mL</p>
+        )}
+        {drink.source && (
+          <p className="note">
+            출처 {drink.source.label}
+            {drink.source.checkedAt ? ` · 확인일 ${drink.source.checkedAt}` : ''}
+            {` · ${RELIABILITY_TEXT[drink.source.reliability] || drink.source.reliability}`}
+          </p>
+        )}
+
+        <div className="portions" role="group" aria-label="섭취량">
+          {PORTIONS.map((item) => (
+            <button key={item.value} type="button"
+              className={portion === item.value ? 'portion active' : 'portion'}
+              aria-pressed={portion === item.value}
+              onClick={() => onPortion(item.value)}>
+              {item.label}
+            </button>
+          ))}
+        </div>
+
+        {drink.servingMl && (
+          <label className="custom-ml">실제 마신 양 (mL)
+            <span>
+              <input value={custom} onChange={(e) => setCustom(e.target.value)} inputMode="decimal" placeholder={`예: ${drink.servingMl / 2}`} />
+              <button type="button" className="plain" onClick={applyCustomMl}>적용</button>
+            </span>
+          </label>
+        )}
+
+        <dl className="compare">
+          <div>
+            <dt>단백질</dt>
+            <dd>{current.proteinG}g → {expected.proteinG}g</dd>
+          </div>
+          <div>
+            <dt>카페인</dt>
+            <dd>{current.caffeineMg}mg → {expected.caffeineMg}mg</dd>
+          </div>
+          <div>
+            <dt>당류 합계 · 총당류</dt>
+            <dd>{current.sugarG}g → {expected.sugarG}g</dd>
+          </div>
+          <div>
+            <dt>이 음료 당류</dt>
+            <dd>{sugarText(previewDrink.sugarG)}</dd>
+          </div>
+        </dl>
+
+        <p className={expected.overLimit ? 'note over-text' : 'note'}>{caffeineNote}</p>
+        {remain.proteinToGoalG != null && (
+          <p className="note">단백질 목표까지 {remain.proteinToGoalG}g 남아 있습니다. 식사로 먹은 양은 빠져 있습니다.</p>
+        )}
+        <p className="note">라벨에 적힌 당류는 총당류입니다. WHO 유리당 권고는 하루 에너지의 10% 미만이며, 50g은 2,000kcal를 가정한 예시입니다. 사람마다 기준이 달라 이 합계와 바로 비교하지 않아요.</p>
+        <p className="note">예상 합계만 보여 줍니다. 마실지 여부는 직접 정하면 됩니다.</p>
+        {expected.proteinMissingCount > current.proteinMissingCount && (
+          <p className="alert">이 음료는 단백질이 미입력이라 예상 합계에 더하지 않아요.</p>
+        )}
+        {expected.caffeineMissingCount > current.caffeineMissingCount && (
+          <p className="alert">이 음료는 카페인이 미입력이라 예상 합계에 더하지 않아요.</p>
+        )}
+        {expected.sugarMissingCount > current.sugarMissingCount && (
+          <p className="alert">이 음료는 당류가 미입력이라 예상 합계에 더하지 않아요.</p>
+        )}
+        {drink.sugarG === 0 && (
+          <p className="note">이 음료의 당류는 0g으로 입력되어 있어요.</p>
+        )}
+
+        <div className="sheet-actions">
+          <button type="button" className="plain" onClick={onCancel}>취소</button>
+          <button type="button" className="primary" onClick={onConfirm}>기록하기</button>
+        </div>
+      </div>
+    </div>
+  )
+}

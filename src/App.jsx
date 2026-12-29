@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
-import { dailySummary, cutoffMinutes, fmtTime } from './chaeum_core.js'
+import { dailySummary, cutoffMinutes, fmtTime, intakeFromDrink, previewDailySummary } from './chaeum_core.js'
 import { DRINKS_KEY, ENTRIES_KEY, dateKey, loadDrinks, loadEntries, saveList } from './chaeum_storage.js'
 import { amountText } from './amountText.js'
+import { normalizeDrink } from './drinkModel.js'
 import DrinkScreen from './DrinkScreen.jsx'
+import PreviewSheet from './PreviewSheet.jsx'
 
 // 내 설정: 나중에 온보딩 화면에서 입력받는다. bedtimeMin 0 = 밤 12시 취침
 const PROFILE = { proteinGoalG: 65, bedtimeMin: 0, timeAlerts: true, pregnant: false }
@@ -58,6 +60,8 @@ export default function App() {
   const [hash, setHash] = useState(window.location.hash)
   const [today, setToday] = useState(() => dateKey())
   const [saveFailed, setSaveFailed] = useState(false)
+  const [previewDrink, setPreviewDrink] = useState(null)
+  const [portion, setPortion] = useState(1)
 
   // 화면에는 오늘 기록만 보여준다. 지난 기록은 지우지 않고 남겨 두어 나중에 주간 리포트에 쓴다.
   const entries = allEntries.filter((e) => e.date === today)
@@ -87,6 +91,17 @@ export default function App() {
     }
   }, [])
 
+  useEffect(() => {
+    if (!previewDrink) return undefined
+    const onKey = (e) => { if (e.key === 'Escape') closePreview() }
+    document.body.style.overflow = 'hidden'
+    window.addEventListener('keydown', onKey)
+    return () => {
+      document.body.style.overflow = ''
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [previewDrink])
+
   // 기록이 바뀔 때마다 화면과 저장소를 함께 바꾼다.
   function update(next) {
     setAllEntries(next)
@@ -100,22 +115,42 @@ export default function App() {
 
   // 같은 id가 있으면 고치고, 없으면 맨 뒤에 추가한다.
   function saveDrink(drink) {
-    const exists = drinks.some((d) => d.id === drink.id)
-    updateDrinks(exists ? drinks.map((d) => (d.id === drink.id ? drink : d)) : [...drinks, drink])
+    const prev = drinks.find((d) => d.id === drink.id)
+    const nextDrink = normalizeDrink({ ...prev, ...drink, sample: Boolean(prev?.sample) })
+    updateDrinks(prev ? drinks.map((d) => (d.id === drink.id ? nextDrink : d)) : [...drinks, nextDrink])
   }
 
-  function addEntry(drink) {
+  function addEntry(drink, amount = 1) {
     const now = new Date()
+    const consumed = intakeFromDrink(drink, amount)
     setToday(dateKey(now))
     update([...allEntries, {
       id: crypto.randomUUID(),
       date: dateKey(now),
       name: drink.name,
-      proteinG: drink.proteinG,
-      sugarG: drink.sugarG ?? null,
-      caffeineMg: drink.caffeineMg,
+      proteinG: consumed.proteinG,
+      sugarG: consumed.sugarG,
+      caffeineMg: consumed.caffeineMg,
+      portion: consumed.portion,
+      drankMl: consumed.drankMl,
       timeMin: now.getHours() * 60 + now.getMinutes(),
     }])
+  }
+
+  function openPreview(drink) {
+    setPreviewDrink(drink)
+    setPortion(1)
+  }
+
+  function closePreview() {
+    setPreviewDrink(null)
+    setPortion(1)
+  }
+
+  function confirmPreview() {
+    if (!previewDrink) return
+    addEntry(previewDrink, portion)
+    closePreview()
   }
 
   function removeEntry(id) {
@@ -138,9 +173,9 @@ export default function App() {
   const caffeineNote = summary.overLimit
     ? `오늘 카페인이 권고량 ${summary.caffeineLimitMg}mg을 넘었어요.`
     : '식약처 성인 최대 권고량 기준 · 민감하면 더 낮게 설정'
-  const sugarNote = summary.sugarOver
-    ? `오늘 음료로 마신 당이 ${summary.sugarLimitG}g을 넘었어요.`
-    : 'WHO 권고 50g 기준 · 식사와 간식은 빠진 참고용'
+  const previewExpected = previewDrink
+    ? previewDailySummary(entries, previewDrink, portion, PROFILE)
+    : null
 
   return (
     <div className="shell">
@@ -159,9 +194,19 @@ export default function App() {
           <Gauge title="카페인 · 넘지 않기" value={summary.caffeineMg} goal={summary.caffeineLimitMg} unit="mg"
             ratio={summary.caffeineRatio} kind={summary.overLimit ? 'over' : 'caffeine'}
             note={caffeineNote} />
-          <Gauge title="음료로 마신 당 · 넘지 않기" value={summary.sugarG} goal={summary.sugarLimitG} unit="g"
-            ratio={summary.sugarRatio} kind={summary.sugarOver ? 'over' : 'sugar'}
-            note={sugarNote} />
+          <div className="gauge">
+            <div className="row">
+              <h2>음료로 마신 당류 · 총당류</h2>
+              <span className="value">{summary.sugarG}g</span>
+            </div>
+            <p className="note">라벨에 적힌 당류는 총당류입니다. WHO 유리당 권고는 하루 에너지의 10% 미만이며, 50g은 2,000kcal를 가정한 예시입니다. 사람마다 기준이 달라 이 합계와 바로 비교하지 않아요.</p>
+          </div>
+          {summary.proteinMissingCount > 0 && (
+            <p className="alert">단백질을 적지 않은 음료 {summary.proteinMissingCount}잔은 합계에서 빠져 있어요.</p>
+          )}
+          {summary.caffeineMissingCount > 0 && (
+            <p className="alert">카페인을 적지 않은 음료 {summary.caffeineMissingCount}잔은 합계에서 빠져 있어요.</p>
+          )}
           {summary.sugarMissingCount > 0 && (
             <p className="alert">당류를 적지 않은 음료 {summary.sugarMissingCount}잔은 합계에서 빠져 있어요.</p>
           )}
@@ -175,12 +220,17 @@ export default function App() {
           {drinks.length === 0 && <p className="note">음료가 없어요. 오른쪽 위에서 추가해 보세요.</p>}
           <div className="drinks">
             {drinks.map((d) => (
-              <button key={d.id} type="button" onClick={() => addEntry(d)}>
-                <strong>{d.name}</strong>
-                <span className={d.proteinG ? 'protein-text' : 'caffeine-text'}>
-                  {amountText(d)}{d.sample && ' · 예시'}
-                </span>
-              </button>
+              <div key={d.id} className="drink-card">
+                <button type="button" className="drink-add" onClick={() => addEntry(d)}>
+                  <strong>{d.name}</strong>
+                  <span className={d.proteinG ? 'protein-text' : 'caffeine-text'}>
+                    {amountText(d)}{d.sample && ' · 예시'}
+                  </span>
+                </button>
+                <button type="button" className="drink-preview" aria-label={`${d.name} 미리보기`} onClick={() => openPreview(d)}>
+                  미리보기
+                </button>
+              </div>
             ))}
           </div>
         </section>
@@ -204,6 +254,11 @@ export default function App() {
           )}
         </section>
       </main>
+
+      {previewDrink && previewExpected && (
+        <PreviewSheet drink={previewDrink} portion={portion} current={summary} expected={previewExpected}
+          profile={PROFILE} onPortion={setPortion} onCancel={closePreview} onConfirm={confirmPreview} />
+      )}
 
       <nav className="tabbar" aria-label="주요 화면">
         {NAV.map((item) => (

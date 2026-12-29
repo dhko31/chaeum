@@ -43,4 +43,82 @@ const g = c.dailySummary([{ timeMin: 540, sugarG: 25 }, { timeMin: 600, sugarG: 
 assert.deepStrictEqual([g.sugarG, g.sugarRatio, g.sugarMissingCount, g.sugarOver], [25, 0.5, 1, false]);
 assert.ok(c.dailySummary([{ timeMin: 540, sugarG: 50.1 }], { bedtimeMin: 0 }).sugarOver);
 
+// 미입력과 실제 0
+assert.strictEqual(c.scaleNutrient(null, 0.5), null);
+assert.strictEqual(c.scaleNutrient(0, 0.5), 0);
+assert.strictEqual(c.scaleNutrient(9, 0.5), 4.5);
+assert.strictEqual(c.portionFromMl(250, 125), 0.5);
+
+const americano = { name: '아메리카노', proteinG: 0, sugarG: 0, caffeineMg: 132, servingMl: 250 };
+const half = c.intakeFromDrink(americano, 0.5);
+assert.deepStrictEqual([half.proteinG, half.sugarG, half.caffeineMg, half.drankMl], [0, 0, 66, 125]);
+
+const unknownSugar = c.intakeFromDrink({ name: '수제', proteinG: 5, sugarG: null, caffeineMg: 50 }, 2);
+assert.strictEqual(unknownSugar.sugarG, null);
+assert.strictEqual(unknownSugar.proteinG, 10);
+
+const preview = c.previewDailySummary(
+  [{ timeMin: 540, proteinG: 20, sugarG: 3, caffeineMg: 0 }],
+  { name: '두유', proteinG: 9, sugarG: 5, caffeineMg: 0 },
+  2,
+  { bedtimeMin: 0, proteinGoalG: 65 }
+);
+assert.deepStrictEqual([preview.proteinG, preview.sugarG, preview.caffeineMg], [38, 13, 0]);
+
+const compared = c.compareDrinkNutrients(
+  { name: '두유', proteinG: 9, sugarG: 5, caffeineMg: 0 },
+  { name: '라떼', proteinG: 5, sugarG: null, caffeineMg: 50 }
+);
+assert.deepStrictEqual(compared.protein, { comparable: true, delta: -4 });
+assert.deepStrictEqual(compared.sugar, { comparable: false, delta: null });
+
+const remain = c.remainingIntake(preview, { proteinGoalG: 65 });
+assert.deepStrictEqual([remain.proteinToGoalG, remain.caffeineRoomMg], [27, 400]);
+
+const missing = c.dailySummary([{ timeMin: 540, proteinG: null, caffeineMg: 0, sugarG: 0 }], { bedtimeMin: 0 });
+assert.deepStrictEqual([missing.proteinMissingCount, missing.caffeineMissingCount, missing.sugarMissingCount], [1, 0, 0]);
+
+// 실제 섭취량: mL와 잔 비율이 같은 기준으로 환산된다
+const soy = { name: '고단백 두유', proteinG: 9, sugarG: 5, caffeineMg: 0, servingMl: 190 };
+assert.strictEqual(c.portionFromMl(190, 95), 0.5);
+assert.deepStrictEqual(
+  [c.intakeFromDrink(soy, 0.5).proteinG, c.intakeFromDrink(soy, 0.5).drankMl],
+  [4.5, 95]
+);
+assert.deepStrictEqual(
+  [c.intakeFromDrink(soy, 2).proteinG, c.intakeFromDrink(soy, 2).sugarG, c.intakeFromDrink(soy, 2).drankMl],
+  [18, 10, 380]
+);
+const customMl = c.intakeFromDrink(americano, c.portionFromMl(250, 80));
+assert.deepStrictEqual([customMl.caffeineMg, customMl.drankMl, customMl.proteinG, customMl.sugarG], [42.2, 80, 0, 0]);
+assert.strictEqual(c.portionFromMl(0, 80), null);
+
+// 미입력은 비율을 곱해도 미입력이고, 0은 0으로 남는다
+const unknown = c.intakeFromDrink({ name: '수제라떼', proteinG: 5, sugarG: null, caffeineMg: null, servingMl: 300 }, 0.5);
+assert.deepStrictEqual([unknown.proteinG, unknown.sugarG, unknown.caffeineMg, unknown.drankMl], [2.5, null, null, 150]);
+const missingPreview = c.previewDailySummary(
+  [{ timeMin: 540, proteinG: 20, sugarG: 3, caffeineMg: 0 }],
+  { name: '수제라떼', proteinG: 5, sugarG: null, caffeineMg: 0 },
+  1,
+  { bedtimeMin: 0, proteinGoalG: 65 }
+);
+assert.deepStrictEqual(
+  [missingPreview.proteinG, missingPreview.sugarG, missingPreview.caffeineMg, missingPreview.sugarMissingCount],
+  [25, 3, 0, 1]
+);
+assert.strictEqual(c.dailySummary([{ timeMin: 540, proteinG: 0, caffeineMg: 0, sugarG: 0 }], { bedtimeMin: 0 }).proteinG, 0);
+
+// 미리보기와 비교는 기존 기록과 음료 원본을 바꾸지 않는다
+const frozenEntries = Object.freeze([
+  Object.freeze({ timeMin: 540, proteinG: 20, sugarG: 3, caffeineMg: 0 }),
+]);
+const frozenDrink = Object.freeze({ name: '두유', proteinG: 9, sugarG: 5, caffeineMg: 0, servingMl: 190 });
+const frozenCopy = JSON.stringify({ entries: frozenEntries, drink: frozenDrink });
+c.intakeFromDrink(frozenDrink, 2);
+c.previewDailySummary(frozenEntries, frozenDrink, 2, { bedtimeMin: 0, proteinGoalG: 65 });
+c.compareDrinkNutrients(frozenDrink, americano, 1, 0.5);
+assert.strictEqual(JSON.stringify({ entries: frozenEntries, drink: frozenDrink }), frozenCopy);
+assert.strictEqual(frozenEntries.length, 1);
+assert.strictEqual(frozenEntries[0].proteinG, 20);
+
 console.log('모든 테스트 통과');

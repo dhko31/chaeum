@@ -4,8 +4,10 @@
 // 1) 상수: 근거가 있는 기준값만 둔다.
 const CAFFEINE_LIMIT_MG = { adult: 400, pregnant: 300 }; // 식약처 최대 일일섭취권고량
 const CUTOFF_HOURS_BEFORE_BED = 9;                       // 커피 1잔 기준 취침 8.8시간 전 → 9시간으로 반올림
-const SUGAR_LIMIT_G = 50;                                // WHO 권고: 총열량의 10% 미만 (2,000kcal 기준 50g)
+const SUGAR_LIMIT_G = 50;                                // 내부 참고값: WHO 유리당 10% 권고를 2,000kcal로 환산한 예시. 총당류 합계의 고정 상한이 아님
 const AMERICANO_DEFAULT_MG = 132;                        // 브랜드를 모를 때 쓰는 추정치(250mL)
+const DRINK_CATEGORIES = ['protein', 'soy', 'coffee', 'tea', 'convenience', 'energy', 'other'];
+const RELIABILITY_LEVELS = ['official', 'label', 'public', 'secondary', 'estimated', 'user'];
 
 // 2) 라벨 환산: 표시 기준(1병 또는 100mL)이 달라도 같은 단위로 맞춘다.
 function proteinPer100ml(labelProteinG, labelBasisMl) {
@@ -37,6 +39,65 @@ function isLateCaffeine(intakeMin, bedtimeMin) {
   return sinceCutoff < CUTOFF_HOURS_BEFORE_BED * 60;
 }
 
+// 값이 없으면 미입력, 0이면 실제 0으로 둔다.
+function knownNutrient(value) {
+  return value != null && Number.isFinite(Number(value));
+}
+
+// 미입력은 비율을 곱해도 미입력으로 남긴다.
+function scaleNutrient(value, portion) {
+  if (!knownNutrient(value)) return null;
+  return round1(Number(value) * portion);
+}
+
+function portionFromMl(servingMl, drankMl) {
+  if (!(servingMl > 0) || !(drankMl >= 0)) return null;
+  return drankMl / servingMl;
+}
+
+// 한 잔 기준 함량을 실제 섭취량으로 바꾼다. 이후 비교·미리보기가 이 결과만 읽는다.
+function intakeFromDrink(drink, portion = 1) {
+  return {
+    name: drink.name,
+    category: drink.category || 'other',
+    portion,
+    servingMl: knownNutrient(drink.servingMl) ? drink.servingMl : null,
+    drankMl: knownNutrient(drink.servingMl) ? round1(drink.servingMl * portion) : null,
+    proteinG: scaleNutrient(drink.proteinG, portion),
+    caffeineMg: scaleNutrient(drink.caffeineMg, portion),
+    sugarG: drink.sugarG == null ? null : scaleNutrient(drink.sugarG, portion),
+  };
+}
+
+function previewDailySummary(entries, drink, portion, profile, timeMin = 0) {
+  return dailySummary([...entries, { ...intakeFromDrink(drink, portion), timeMin }], profile);
+}
+
+function nutrientDelta(left, right) {
+  if (!knownNutrient(left) || !knownNutrient(right)) return { comparable: false, delta: null };
+  return { comparable: true, delta: round1(Number(right) - Number(left)) };
+}
+
+// 두 음료의 영양성분 차이. 미입력이 있으면 그 항목은 비교하지 않는다.
+function compareDrinkNutrients(left, right, leftPortion = 1, rightPortion = 1) {
+  const a = intakeFromDrink(left, leftPortion);
+  const b = intakeFromDrink(right, rightPortion);
+  return {
+    left: a,
+    right: b,
+    protein: nutrientDelta(a.proteinG, b.proteinG),
+    caffeine: nutrientDelta(a.caffeineMg, b.caffeineMg),
+    sugar: nutrientDelta(a.sugarG, b.sugarG),
+  };
+}
+
+function remainingIntake(summary, profile) {
+  return {
+    proteinToGoalG: profile.proteinGoalG ? round1(Math.max(profile.proteinGoalG - summary.proteinG, 0)) : null,
+    caffeineRoomMg: Math.max(summary.caffeineLimitMg - summary.caffeineMg, 0),
+  };
+}
+
 // 4) 하루 합계와 상태: 홈 화면 게이지 세 개가 이 결과만 읽는다.
 function dailySummary(entries, profile) {
   const limit = Math.min(
@@ -44,9 +105,12 @@ function dailySummary(entries, profile) {
     profile.customLimitMg ?? Infinity // 사용자는 낮출 수만 있다
   );
   let protein = 0, caffeine = 0, late = 0, sugar = 0, sugarMissing = 0;
+  let proteinMissing = 0, caffeineMissing = 0;
   for (const e of entries) {
-    protein += e.proteinG || 0;
-    caffeine += e.caffeineMg || 0;
+    if (e.proteinG == null) proteinMissing++;
+    else protein += e.proteinG || 0;
+    if (e.caffeineMg == null) caffeineMissing++;
+    else caffeine += e.caffeineMg || 0;
     // 당류를 적지 않은 음료는 0g으로 치지 않고 몇 잔인지 따로 센다.
     if (e.sugarG == null) sugarMissing++;
     else sugar += e.sugarG;
@@ -64,7 +128,9 @@ function dailySummary(entries, profile) {
     sugarRatio: sugar / SUGAR_LIMIT_G,
     sugarLimitG: SUGAR_LIMIT_G,
     sugarOver: sugar > SUGAR_LIMIT_G,
-    sugarMissingCount: sugarMissing
+    sugarMissingCount: sugarMissing,
+    proteinMissingCount: proteinMissing,
+    caffeineMissingCount: caffeineMissing
   };
 }
 
@@ -78,6 +144,9 @@ function fmtTime(min) {
 
 export {
   CAFFEINE_LIMIT_MG, AMERICANO_DEFAULT_MG, SUGAR_LIMIT_G,
+  DRINK_CATEGORIES, RELIABILITY_LEVELS,
   proteinPer100ml, proteinConsumed, pricePerProteinGram,
-  cutoffMinutes, isLateCaffeine, dailySummary, fmtTime
+  cutoffMinutes, isLateCaffeine, dailySummary, fmtTime,
+  knownNutrient, scaleNutrient, portionFromMl, intakeFromDrink,
+  previewDailySummary, compareDrinkNutrients, remainingIntake
 };

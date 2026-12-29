@@ -2,29 +2,40 @@ import { useState } from 'react'
 import { proteinConsumed } from './chaeum_core.js'
 import { amountText } from './amountText.js'
 
-const EMPTY = { name: '', basis: 'whole', volume: '', protein: '', sugar: '', caffeine: '' }
+const EMPTY = { name: '', basis: 'whole', volume: '', serving: '', protein: '', sugar: '', caffeine: '' }
 
-// 입력한 글자를 숫자로: 빈칸은 0, 숫자가 아니면 NaN
-const toNumber = (text) => (text.trim() === '' ? 0 : Number(text))
+// 빈칸은 0이 아니라 미입력으로 둔다. 0을 적으면 실제 0이다.
+const toOptionalNumber = (text) => (text.trim() === '' ? null : Number(text))
 const inRange = (n, max) => Number.isFinite(n) && n >= 0 && n <= max
+const fieldText = (value) => (value == null ? '' : String(value))
 
 // 입력값 검사와 환산. 문제가 있으면 { error }, 괜찮으면 { drink }를 돌려준다.
 function readForm(form) {
   const name = form.name.trim()
-  const protein = toNumber(form.protein)
-  const caffeine = toNumber(form.caffeine)
-  const volume = toNumber(form.volume)
-  const sugar = form.sugar.trim() === '' ? null : Number(form.sugar) // 빈칸은 0이 아니라 '미입력'
+  const protein = toOptionalNumber(form.protein)
+  const caffeine = toOptionalNumber(form.caffeine)
+  const volume = toOptionalNumber(form.volume)
+  const serving = toOptionalNumber(form.serving)
+  const sugar = toOptionalNumber(form.sugar)
   const per100 = form.basis === 'per100'
   if (!name) return { error: '음료 이름을 적어주세요.' }
   if (per100 && !(inRange(volume, 2000) && volume > 0)) return { error: '한 병의 용량을 1~2000mL 사이로 적어주세요.' }
-  if (!inRange(protein, 100)) return { error: '단백질은 0~100 사이 숫자로 적어주세요.' }
+  if (!per100 && serving !== null && !(inRange(serving, 2000) && serving > 0)) return { error: '한 잔 용량은 1~2000mL 사이로 적어주세요.' }
+  if (protein !== null && !inRange(protein, 100)) return { error: '단백질은 0~100 사이 숫자로 적어주세요.' }
   if (sugar !== null && !inRange(sugar, 200)) return { error: '당류는 0~200 사이 숫자로 적어주세요.' }
-  if (!inRange(caffeine, 1000)) return { error: '카페인은 0~1000 사이 숫자로 적어주세요.' }
+  if (caffeine !== null && !inRange(caffeine, 1000)) return { error: '카페인은 0~1000 사이 숫자로 적어주세요.' }
   // 100mL당 숫자를 한 병 기준으로 바꾼다. 당류도 단백질과 계산 방법이 같다.
-  const perBottle = (g) => (per100 ? proteinConsumed(g, 100, volume) : g)
-  const drink = { name, proteinG: perBottle(protein), sugarG: sugar === null ? null : perBottle(sugar), caffeineMg: caffeine }
-  if (!drink.proteinG && !drink.sugarG && !caffeine) return { error: '단백질, 당류, 카페인 중 하나는 0보다 커야 해요.' }
+  const perBottle = (g) => (g == null ? null : (per100 ? proteinConsumed(g, 100, volume) : g))
+  const drink = {
+    name,
+    proteinG: perBottle(protein),
+    sugarG: perBottle(sugar),
+    caffeineMg: caffeine,
+    servingMl: per100 ? volume : serving,
+  }
+  if (![drink.proteinG, drink.sugarG, drink.caffeineMg].some((n) => n > 0)) {
+    return { error: '단백질, 당류, 카페인 중 하나는 0보다 커야 해요.' }
+  }
   return { drink }
 }
 
@@ -53,7 +64,14 @@ export default function DrinkScreen({ drinks, onSave, onDelete }) {
 
   function startEdit(d) {
     setEditingId(d.id)
-    setForm({ ...EMPTY, name: d.name, protein: String(d.proteinG || ''), sugar: String(d.sugarG ?? ''), caffeine: String(d.caffeineMg || '') })
+    setForm({
+      ...EMPTY,
+      name: d.name,
+      serving: fieldText(d.servingMl),
+      protein: fieldText(d.proteinG),
+      sugar: fieldText(d.sugarG),
+      caffeine: fieldText(d.caffeineMg),
+    })
     setMessage(null)
     window.scrollTo({ top: 0 })
   }
@@ -82,20 +100,24 @@ export default function DrinkScreen({ drinks, onSave, onDelete }) {
           <label><input type="radio" name="basis" value="whole" checked={form.basis === 'whole'} onChange={set('basis')} />한 병(캔) 전체</label>
           <label><input type="radio" name="basis" value="per100" checked={form.basis === 'per100'} onChange={set('basis')} />100mL당</label>
         </fieldset>
-        {form.basis === 'per100' && (
+        {form.basis === 'per100' ? (
           <label>한 병의 용량 (mL)
             <input value={form.volume} onChange={set('volume')} inputMode="decimal" placeholder="예: 250" />
           </label>
+        ) : (
+          <label>한 잔(병) 용량 (mL) · 모르면 비워두세요
+            <input value={form.serving} onChange={set('serving')} inputMode="decimal" placeholder="예: 250" />
+          </label>
         )}
-        <label>단백질 (g)
-          <input value={form.protein} onChange={set('protein')} inputMode="decimal" placeholder="0" />
+        <label>단백질 (g) · 모르면 비워두세요
+          <input value={form.protein} onChange={set('protein')} inputMode="decimal" placeholder="미입력" />
         </label>
-        <label>당류 (g) · 모르면 비워두세요
+        <label>당류 (g) · 라벨의 총당류, 모르면 비워두세요
           <input value={form.sugar} onChange={set('sugar')} inputMode="decimal" placeholder="미입력" />
         </label>
-        {preview && <p className="note">한 병 기준으로 {amountText({ ...preview, caffeineMg: 0 })}. 이렇게 저장돼요.</p>}
-        <label>한 병(잔)에 든 카페인 총량 (mg)
-          <input value={form.caffeine} onChange={set('caffeine')} inputMode="decimal" placeholder="0" />
+        {preview && <p className="note">한 병 기준으로 {amountText(preview)}. 이렇게 저장돼요.</p>}
+        <label>한 병(잔)에 든 카페인 총량 (mg) · 모르면 비워두세요
+          <input value={form.caffeine} onChange={set('caffeine')} inputMode="decimal" placeholder="미입력" />
         </label>
         {message && <p className={message.error ? 'alert over' : 'alert ok'} role="status">{message.text}</p>}
         <button className="primary" type="submit">{editingId ? '고친 내용 저장' : '추가하기'}</button>

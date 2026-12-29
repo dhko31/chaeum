@@ -30,8 +30,10 @@ button:focus-visible, a:focus-visible { outline: 3px solid #1e6b52; outline-offs
 .fill.over { background: #b91c1c; }
 
 .drinks { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.drinks button { min-height: 60px; padding: 8px 12px; border: 1px solid #cbd2ca; border-radius: 12px; background: #fff; text-align: left; display: flex; flex-direction: column; justify-content: center; gap: 2px; }
-.drinks button:active { background: #eaf2ee; }
+.drink-card { border: 1px solid #cbd2ca; border-radius: 12px; background: #fff; display: flex; flex-direction: column; overflow: hidden; }
+.drink-add { min-height: 60px; padding: 8px 12px; border: 0; background: #fff; text-align: left; display: flex; flex-direction: column; justify-content: center; gap: 2px; }
+.drink-add:active { background: #eaf2ee; }
+.drink-preview { min-height: 44px; border: 0; border-top: 1px solid #e3e7e2; background: #f7faf8; color: #1e6b52; font-size: 13px; font-weight: 700; }
 .drinks strong { font-size: 14px; }
 .drinks span { font-size: 12px; line-height: 1.4; }
 .protein-text { color: #1e6b52; }
@@ -75,6 +77,35 @@ fieldset input { width: 18px; height: 18px; accent-color: #1e6b52; }
 }
 .tab { text-align: center; font-size: 12px; color: #8a918b; padding: 8px 0; }
 .tab.active { color: #1e6b52; font-weight: 700; }
+
+.sheet-root { position: fixed; inset: 0; z-index: 20; display: flex; align-items: flex-end; justify-content: center; }
+.sheet-backdrop { position: absolute; inset: 0; border: 0; background: rgba(26, 29, 26, 0.4); }
+.sheet {
+  position: relative;
+  width: min(430px, 100%);
+  max-height: 86dvh;
+  overflow: auto;
+  background: #fff;
+  border-radius: 20px 20px 0 0;
+  padding: 10px 20px calc(20px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.sheet-handle { width: 40px; height: 4px; border-radius: 2px; background: #d5dbd4; margin: 4px auto 2px; }
+.portions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.portion { min-height: 44px; border: 1px solid #cbd2ca; border-radius: 12px; background: #fff; }
+.portion.active { border-color: #1e6b52; background: #eaf2ee; color: #1e6b52; font-weight: 700; }
+.compare { margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.compare div { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; }
+.compare dt { color: #5b625c; }
+.compare dd { margin: 0; font-weight: 700; }
+.custom-ml { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #3f4540; }
+.custom-ml span { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.custom-ml input { height: 44px; width: 100%; padding: 0 12px; border: 1px solid #aab2a9; border-radius: 10px; font: inherit; font-size: 16px; }
+.sheet-actions { display: grid; grid-template-columns: 1fr 1.4fr; gap: 8px; }
+.sheet-actions .plain, .sheet-actions .primary { min-height: 48px; border-radius: 12px; }
+.sheet-actions .plain { border: 1px solid #cbd2ca; }
 
 @media (max-width: 360px) {
   .app { padding-left: 14px; padding-right: 14px; }
