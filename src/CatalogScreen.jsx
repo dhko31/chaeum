@@ -1,10 +1,9 @@
 import { useMemo, useState } from 'react'
-import { amountText, conversionNotes, labeledAmountText } from './amountText.js'
 import { DRINK_CATEGORIES } from './chaeum_core.js'
 import {
   CATEGORY_LABELS, PRODUCT_CATALOG, addCatalogDrink, findCatalogDrink, productToDrink, searchCatalog,
 } from './productCatalog.js'
-import { nutrientSourceText, sourceText } from './reliability.js'
+import { NutrientChips, ProductDetails } from './NutrientViz.jsx'
 
 export default function CatalogScreen({ drinks, onAdd, onPreview }) {
   const [query, setQuery] = useState('')
@@ -67,17 +66,10 @@ export default function CatalogScreen({ drinks, onAdd, onPreview }) {
             return (
               <li key={item.id} className="catalog-item">
                 <div className="what">
-                  <strong>{item.brand} · {item.name}</strong>
-                  <small>{CATEGORY_LABELS[item.category]} · {item.version} · 총내용량 {item.volumeMl}mL · 제공량 {item.servingMl}mL · 영양성분 기준 {item.nutritionBasisMl}mL</small>
-                  {labeledAmountText(drink) && <small>{labeledAmountText(drink)}</small>}
-                  <small>제공량 환산 · {amountText(drink)}</small>
-                  {conversionNotes(drink).map((note) => (
-                    <small key={note.key}>{note.method} · {note.convertedText} · {note.sourceLabel} · 확인일 {note.checkedAt}</small>
-                  ))}
-                  <small>{sourceText(item.source)}</small>
-                  <small>단백질 {nutrientSourceText(drink, 'proteinG')}</small>
-                  <small>카페인 {nutrientSourceText(drink, 'caffeineMg')}</small>
-                  <small>총당류 {nutrientSourceText(drink, 'sugarG')}</small>
+                  <strong>{item.name}</strong>
+                  <span className="catalog-meta">{item.brand} · {CATEGORY_LABELS[item.category]} · 총내용량 {item.volumeMl}mL · 제공량 {item.servingMl}mL</span>
+                  <NutrientChips drink={drink} />
+                  <ProductDetails drink={drink} source={item.source} />
                 </div>
                 <div className="catalog-actions">
                   <button type="button" className="plain" onClick={() => onPreview(drink)}>미리보기</button>

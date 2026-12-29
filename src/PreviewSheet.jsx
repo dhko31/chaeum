@@ -1,8 +1,7 @@
 import { useState } from 'react'
-import { conversionNotes, intakeAmountText, labeledAmountText } from './amountText.js'
 import { intakeFromDrink, parsePositiveMl, portionFromMl, remainingIntake } from './chaeum_core.js'
 import { factText, scaleFact } from './nutrientFact.js'
-import { nutrientSourceText, sourceText } from './reliability.js'
+import { ExpectedStack, NutrientChips, ProductDetails } from './NutrientViz.jsx'
 
 const PORTIONS = [
   { value: 0.5, label: '반 잔' },
@@ -48,21 +47,13 @@ export default function PreviewSheet({
       <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="preview-title">
         <div className="sheet-handle" />
         <h2 id="preview-title">{drink.name} 미리보기</h2>
-        <p className="note">{intakeAmountText(drink, portion)}{drink.sample && ' · 예시'}</p>
-        {drink.servingMl && (
-          <p className="note">한 잔 기준 {drink.servingMl}mL · 지금 선택 {previewDrink.drankMl}mL</p>
-        )}
-        {drink.volumeMl && (
-          <p className="note">총내용량 {drink.volumeMl}mL{drink.nutritionBasisMl ? ` · 영양성분 기준 ${drink.nutritionBasisMl}mL` : ''}</p>
-        )}
-        {labeledAmountText(drink) && <p className="note">{labeledAmountText(drink)}</p>}
-        {conversionNotes(drink).map((note) => (
-          <p key={note.key} className="note">{note.method} · {note.convertedText} · {note.sourceLabel} · 확인일 {note.checkedAt}</p>
-        ))}
-        <p className="note">출처 {sourceText(drink.source)}</p>
-        <p className="note">단백질 {nutrientSourceText(drink, 'proteinG')}</p>
-        <p className="note">카페인 {nutrientSourceText(drink, 'caffeineMg')}</p>
-        <p className="note">총당류 {nutrientSourceText(drink, 'sugarG')}</p>
+        <p className="note">
+          {drink.servingMl ? `제공량 ${drink.servingMl}mL · 지금 선택 ${previewDrink.drankMl}mL` : '용량 미확인'}
+          {drink.volumeMl ? ` · 총내용량 ${drink.volumeMl}mL` : ''}
+          {drink.sample && ' · 예시'}
+        </p>
+        <NutrientChips drink={drink} portion={portion} />
+        <ProductDetails drink={drink} />
 
         <div className="portions" role="group" aria-label="섭취량">
           {PORTIONS.map((item) => (
@@ -85,24 +76,17 @@ export default function PreviewSheet({
         {mlNote && <p className="alert">{mlNote}</p>}
         {!drink.servingMl && <p className="note">용량이 없어 잔 비율로만 계산합니다.</p>}
 
-        <dl className="compare">
-          <div>
-            <dt>단백질</dt>
-            <dd>{current.proteinG}g → {expected.proteinG}g</dd>
-          </div>
-          <div>
-            <dt>카페인</dt>
-            <dd>{current.caffeineMg}mg → {expected.caffeineMg}mg</dd>
-          </div>
-          <div>
-            <dt>당류 합계 · 총당류</dt>
-            <dd>{current.sugarG}g → {expected.sugarG}g</dd>
-          </div>
-          <div>
-            <dt>이 음료 당류</dt>
-            <dd>{sugarText(drink, previewDrink, portion)}</dd>
-          </div>
-        </dl>
+        <p className="note">진한 막대는 지금 기록, 연한 막대는 이 음료를 더했을 때의 추가량입니다.</p>
+        <ExpectedStack label="단백질" unit="g" kind="protein"
+          current={current.proteinG} added={previewDrink.proteinG} expected={expected.proteinG}
+          incomplete={expected.proteinMissingCount > 0} />
+        <ExpectedStack label="카페인" unit="mg" kind="caffeine"
+          current={current.caffeineMg} added={previewDrink.caffeineMg} expected={expected.caffeineMg}
+          limit={expected.caffeineLimitMg} incomplete={expected.caffeineMissingCount > 0} />
+        <ExpectedStack label="총당류" unit="g" kind="sugar"
+          current={current.sugarG} added={previewDrink.sugarG} expected={expected.sugarG}
+          incomplete={expected.sugarMissingCount > 0} />
+        <p className="note">이 음료 당류 {sugarText(drink, previewDrink, portion)}</p>
 
         <p className={expected.overLimit ? 'note over-text' : 'note'}>{caffeineNote}</p>
         {remain.proteinToGoalG != null && (
