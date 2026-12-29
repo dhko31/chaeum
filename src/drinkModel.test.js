@@ -55,4 +55,12 @@ const renamedCatalog = applyDrinkEdit(catalogLike, { ...catalogLike, name: '내 
 assert.strictEqual(renamedCatalog.source.reliability, 'official')
 assert.strictEqual(renamedCatalog.catalogId, 'maeil-soy-999-190')
 
+const servingEdited = applyDrinkEdit(catalogLike, { ...catalogLike, servingMl: 100 })
+assert.strictEqual(servingEdited.servingMl, 100)
+assert.ok(servingEdited.proteinG < 9)
+assert.strictEqual(servingEdited.source.reliability, 'official')
+assert.strictEqual(servingEdited.nutrientSources.proteinG.reliability, 'official')
+assert.strictEqual(servingEdited.nutrientSources.sugarG.reliability, 'official')
+assert.strictEqual(servingEdited.nutritionBasisMl, catalogLike.nutritionBasisMl)
+
 console.log('음료 출처 테스트 통과')

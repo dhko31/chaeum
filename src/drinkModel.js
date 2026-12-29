@@ -1,5 +1,5 @@
 import { DRINK_CATEGORIES, RELIABILITY_LEVELS } from './chaeum_core.js'
-import { factFromStored, numericFromFact } from './nutrientFact.js'
+import { convertFact, factFromStored, numericFromFact, scaleFact } from './nutrientFact.js'
 
 const SAMPLE_SOURCE = {
   label: '화면 확인용 예시 값',
@@ -108,6 +108,46 @@ function sameNutrient(left, right) {
   return left === right
 }
 
+function sameServing(left, right) {
+  if (left == null && right == null) return true
+  return left === right
+}
+
+function factsFromLabeled(drink, servingMl) {
+  const basisMl = drink.nutritionBasisMl ?? drink.servingMl
+  const caffeineBasisMl = drink.caffeineBasisMl ?? basisMl
+  return {
+    proteinG: convertFact(drink.labeledFacts.proteinG, drink.labeledFacts.proteinG?.basisMl ?? basisMl, servingMl),
+    caffeineMg: convertFact(drink.labeledFacts.caffeineMg, drink.labeledFacts.caffeineMg?.basisMl ?? caffeineBasisMl, servingMl),
+    sugarG: convertFact(drink.labeledFacts.sugarG, drink.labeledFacts.sugarG?.basisMl ?? basisMl, servingMl),
+  }
+}
+
+function factsFromServing(drink, servingMl) {
+  if (!(drink.servingMl > 0) || !(servingMl > 0)) return drink.nutrientFacts
+  const portion = servingMl / drink.servingMl
+  return {
+    proteinG: scaleFact({ ...drink.nutrientFacts.proteinG, basisMl: drink.servingMl }, portion),
+    caffeineMg: scaleFact({ ...drink.nutrientFacts.caffeineMg, basisMl: drink.servingMl }, portion),
+    sugarG: scaleFact({ ...drink.nutrientFacts.sugarG, basisMl: drink.servingMl }, portion),
+  }
+}
+
+// 제공량만 바뀌면 원본 표시 기준을 유지한 채 제공량 값으로 다시 환산한다.
+function reconvertForServing(drink, servingMl) {
+  const nutrientFacts = drink.labeledFacts
+    ? factsFromLabeled(drink, servingMl)
+    : factsFromServing(drink, servingMl)
+  return {
+    ...drink,
+    servingMl,
+    nutrientFacts,
+    proteinG: numericFromFact(nutrientFacts.proteinG),
+    caffeineMg: numericFromFact(nutrientFacts.caffeineMg),
+    sugarG: numericFromFact(nutrientFacts.sugarG),
+  }
+}
+
 // 이름만 바꾸면 기존 출처를 유지하고, 영양성분이 바뀌면 그 값을 사용자 입력으로 표시한다.
 export function applyDrinkEdit(prev, next) {
   if (!prev) {
@@ -135,11 +175,28 @@ export function applyDrinkEdit(prev, next) {
       merged.nutrientFacts = {
         ...(merged.nutrientFacts || current.nutrientFacts),
         [key]: next[key] == null
-          ? { kind: 'missing', value: null, unit: nutrientUnit(key), basisMl: current.servingMl, lessThan: null, labeledText: '미입력' }
-          : { kind: 'exact', value: next[key], unit: nutrientUnit(key), basisMl: current.servingMl, lessThan: null, labeledText: `${next[key]}${nutrientUnit(key)}` },
+          ? { kind: 'missing', value: null, unit: nutrientUnit(key), basisMl: next.servingMl ?? current.servingMl, lessThan: null, labeledText: '미입력' }
+          : { kind: 'exact', value: next[key], unit: nutrientUnit(key), basisMl: next.servingMl ?? current.servingMl, lessThan: null, labeledText: `${next[key]}${nutrientUnit(key)}` },
       }
     }
   }
+
+  const servingChanged = !sameServing(current.servingMl, next.servingMl)
+  if (servingChanged && !nutrientChanged && next.servingMl > 0) {
+    const reconverted = reconvertForServing(current, next.servingMl)
+    return normalizeDrink({
+      ...merged,
+      ...reconverted,
+      name: merged.name,
+      source: current.source,
+      nutrientSources: current.nutrientSources,
+      labeledFacts: current.labeledFacts,
+      nutritionBasis: current.nutritionBasis,
+      nutritionBasisMl: current.nutritionBasisMl,
+      caffeineBasisMl: current.caffeineBasisMl,
+    })
+  }
+
   if (nutrientChanged) merged.source = { ...USER_SOURCE }
   return normalizeDrink(merged)
 }

@@ -96,6 +96,15 @@ const otherVolume = addCatalogDrink(drinks, soy950)
 assert.strictEqual(otherVolume.added, true)
 assert.strictEqual(otherVolume.drinks.length, 3)
 
+const servingChanged = applyDrinkEdit(productToDrink(soy190), { ...productToDrink(soy190), servingMl: 100 })
+assert.strictEqual(servingChanged.servingMl, 100)
+assert.ok(servingChanged.proteinG < 9)
+assert.strictEqual(servingChanged.labeledFacts.proteinG.value, 9)
+assert.strictEqual(servingChanged.labeledFacts.proteinG.basisMl, 190)
+assert.strictEqual(servingChanged.source.reliability, 'official')
+assert.strictEqual(servingChanged.nutrientSources.proteinG.reliability, 'official')
+assert.strictEqual(servingChanged.nutritionBasisMl, 190)
+
 const catalogDrink = productToDrink(soy190)
 const frozenEntry = Object.freeze({
   name: catalogDrink.name,
