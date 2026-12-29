@@ -201,4 +201,11 @@ assert.strictEqual(unitError.caffeine.fact.kind, 'missing')
 assert.strictEqual(unitError.volumeMl, null)
 assert.strictEqual(unitError.protein.status, 'unrecognized')
 
+const adjacent = parseLabelText('단백질 9 8 당류 1.8 g')
+assert.strictEqual(adjacent.protein.fact.kind, 'missing')
+assert.notStrictEqual(adjacent.protein.fact.value, 1.8)
+assert.strictEqual(adjacent.protein.status, 'unrecognized')
+assert.strictEqual(adjacent.sugar.fact.kind, 'exact')
+assert.strictEqual(adjacent.sugar.fact.value, 1.8)
+
 console.log('labelParse tests passed')

@@ -32,10 +32,26 @@ function nutrientUnrecognized(unit, basisMl, raw) {
   return { fact: missingFact(unit, basisMl), status: 'unrecognized', raw }
 }
 
+const NEXT_NUTRIENT = /(?:단백질|총\s*당류|당류|카페인(?:\s*함량)?|나트륨|지방|탄수화물|콜레스테롤|트랜스지방)/
+
+function clipNutrientSnippet(snippet, names) {
+  const nameMatch = snippet.match(new RegExp(`^(?:${names})`))
+  if (!nameMatch) return snippet.trim()
+  const rest = snippet.slice(nameMatch[0].length)
+  const stop = rest.search(NEXT_NUTRIENT)
+  return (stop >= 0 ? snippet.slice(0, nameMatch[0].length + stop) : snippet).trim()
+}
+
 function findNutrientSnippet(text, names) {
-  const pattern = new RegExp(`(?:${names})[^\\n]{0,40}`)
-  const match = compact(text).match(pattern)
-  return match ? match[0] : null
+  const nameRe = new RegExp(`(?:${names})`)
+  for (const line of linesOf(text)) {
+    const index = line.search(nameRe)
+    if (index >= 0) return clipNutrientSnippet(line.slice(index), names)
+  }
+  const flat = compact(text)
+  const index = flat.search(nameRe)
+  if (index < 0) return null
+  return clipNutrientSnippet(flat.slice(index), names)
 }
 
 // 단위가 분명한 값만 읽는다. g가 8로 보이거나 소수점이 빠진 숫자는 추정하지 않는다.
