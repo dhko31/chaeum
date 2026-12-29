@@ -199,5 +199,8 @@ assert.ok(Math.abs(sameVolume.nutrients.left.proteinG - (9 / 190) * 100) < 1e-10
 assert.ok(Math.abs(sameVolume.nutrients.right.proteinG - 4.75) < 1e-10);
 assert.deepStrictEqual(sameVolume.nutrients.protein, { comparable: true, delta: 0 });
 assert.strictEqual(c.compareByVolume({ name: '용량없음', proteinG: 1 }, large, 100).comparable, false);
+assert.strictEqual(c.compareByVolume(small, large, 0).comparable, false);
+assert.strictEqual(c.compareByVolume(small, large, null).comparable, false);
+assert.strictEqual(c.parsePositiveMl(''), null);
 
 console.log('모든 테스트 통과');
