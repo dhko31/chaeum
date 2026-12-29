@@ -11,6 +11,9 @@ node_modules
 dist
 dist-ssr
 *.local
+.ocr-verify/
+/kor.traineddata
+/eng.traineddata
 
 # Editor directories and files
 .vscode/*
