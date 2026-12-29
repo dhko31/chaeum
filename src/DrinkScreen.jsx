@@ -89,7 +89,10 @@ export default function DrinkScreen({ drinks, onSave, onDelete }) {
       <header>
         <a className="back" href="#home">‹ 홈으로</a>
         <h1>내 음료</h1>
-        <a href="#catalog">제품 찾기</a>
+        <span className="home-links">
+          <a href="#scan">라벨 스캔</a>
+          <a href="#catalog">제품 찾기</a>
+        </span>
       </header>
 
       <form className="card" onSubmit={submit} noValidate>

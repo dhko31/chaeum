@@ -95,8 +95,8 @@ function PortionPicker({ drink, portion, onPortion, label, locked }) {
   )
 }
 
-export default function CompareScreen({ drinks, entries, profile, onRecord }) {
-  const [leftId, setLeftId] = useState(drinks[0]?.id ?? '')
+export default function CompareScreen({ drinks, entries, profile, onRecord, initialLeftId }) {
+  const [leftId, setLeftId] = useState(initialLeftId || drinks[0]?.id || '')
   const [rightId, setRightId] = useState(drinks[1]?.id ?? drinks[0]?.id ?? '')
   const [leftPortion, setLeftPortion] = useState(1)
   const [rightPortion, setRightPortion] = useState(1)

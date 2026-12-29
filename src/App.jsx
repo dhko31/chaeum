@@ -8,6 +8,7 @@ import DrinkScreen from './DrinkScreen.jsx'
 import PreviewSheet from './PreviewSheet.jsx'
 import CompareScreen from './CompareScreen.jsx'
 import CatalogScreen from './CatalogScreen.jsx'
+import ScanScreen from './ScanScreen.jsx'
 import { CaffeineGauge, NutrientChips, ProteinGauge, SugarTotal } from './NutrientViz.jsx'
 import { displayAmount } from './nutrientFact.js'
 
@@ -53,6 +54,7 @@ export default function App() {
   const [saveFailed, setSaveFailed] = useState(false)
   const [previewDrink, setPreviewDrink] = useState(null)
   const [portion, setPortion] = useState(1)
+  const [compareFocusId, setCompareFocusId] = useState(null)
 
   // 화면에는 오늘 기록만 보여준다. 지난 기록은 지우지 않고 남겨 두어 나중에 주간 리포트에 쓴다.
   const entries = allEntries.filter((e) => e.date === today)
@@ -181,6 +183,27 @@ export default function App() {
     )
   }
 
+  if (hash === '#scan') {
+    return (
+      <>
+        {warning}
+        <ScanScreen
+          onSave={(drink) => updateDrinks([...drinks, drink])}
+          onPreview={openPreview}
+          onCompare={(drink) => {
+            updateDrinks([...drinks, drink])
+            setCompareFocusId(drink.id)
+            window.location.hash = '#compare'
+          }}
+        />
+        {previewDrink && previewExpected && (
+          <PreviewSheet drink={previewDrink} portion={portion} current={summary} expected={previewExpected}
+            profile={PROFILE} onPortion={setPortion} onCancel={closePreview} onConfirm={confirmPreview} />
+        )}
+      </>
+    )
+  }
+
   if (hash === '#catalog') {
     return (
       <>
@@ -198,7 +221,7 @@ export default function App() {
     return (
       <>
         {warning}
-        <CompareScreen drinks={drinks} entries={entries} profile={PROFILE}
+        <CompareScreen drinks={drinks} entries={entries} profile={PROFILE} initialLeftId={compareFocusId}
           onRecord={(drink, amount) => { addEntry(drink, amount); window.location.hash = '#home' }} />
       </>
     )
@@ -254,6 +277,7 @@ export default function App() {
             <span className="home-links">
               <a href="#compare">두 음료 비교</a>
               <a href="#catalog">제품 찾기</a>
+              <a href="#scan">라벨 스캔</a>
               <a href="#drinks">전체 보기</a>
             </span>
           </div>
@@ -302,8 +326,8 @@ export default function App() {
         {NAV.map((item) => (
           item.href ? (
             <a key={item.id} href={item.href}
-              className={(item.id === 'home' && hash !== '#drinks' && hash !== '#catalog' && hash !== '#compare') || (item.id === 'drinks' && (hash === '#drinks' || hash === '#catalog')) ? 'tab active' : 'tab'}
-              aria-current={((item.id === 'home' && hash !== '#drinks' && hash !== '#catalog' && hash !== '#compare') || (item.id === 'drinks' && (hash === '#drinks' || hash === '#catalog'))) ? 'page' : undefined}>
+              className={(item.id === 'home' && hash !== '#drinks' && hash !== '#catalog' && hash !== '#compare' && hash !== '#scan') || (item.id === 'drinks' && (hash === '#drinks' || hash === '#catalog' || hash === '#scan')) ? 'tab active' : 'tab'}
+              aria-current={((item.id === 'home' && hash !== '#drinks' && hash !== '#catalog' && hash !== '#compare' && hash !== '#scan') || (item.id === 'drinks' && (hash === '#drinks' || hash === '#catalog' || hash === '#scan'))) ? 'page' : undefined}>
               {item.label}
             </a>
           ) : (
