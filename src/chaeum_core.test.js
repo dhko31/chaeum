@@ -121,4 +121,34 @@ assert.strictEqual(JSON.stringify({ entries: frozenEntries, drink: frozenDrink }
 assert.strictEqual(frozenEntries.length, 1);
 assert.strictEqual(frozenEntries[0].proteinG, 20);
 
+// 음료 비교: 미리보기와 같은 계산을 쓰고, 미입력은 비교하지 않는다
+const today = [{ timeMin: 540, proteinG: 20, sugarG: 3, caffeineMg: 0 }];
+const choice = c.compareDrinkChoices(
+  today,
+  soy,
+  { name: '수제라떼', proteinG: 5, sugarG: null, caffeineMg: 50, servingMl: 300 },
+  1,
+  0.5,
+  { bedtimeMin: 0, proteinGoalG: 65 }
+);
+assert.deepStrictEqual(
+  [choice.nutrients.left.proteinG, choice.nutrients.right.proteinG, choice.nutrients.right.drankMl],
+  [9, 2.5, 150]
+);
+assert.deepStrictEqual(choice.nutrients.protein, { comparable: true, delta: -6.5 });
+assert.deepStrictEqual(choice.nutrients.sugar, { comparable: false, delta: null });
+assert.deepStrictEqual(
+  [choice.leftExpected.proteinG, choice.leftExpected.sugarG, choice.rightExpected.proteinG, choice.rightExpected.sugarMissingCount],
+  [29, 8, 22.5, 1]
+);
+assert.deepStrictEqual(
+  [choice.leftExpected.proteinG, choice.leftExpected.sugarG],
+  [c.previewDailySummary(today, soy, 1, { bedtimeMin: 0, proteinGoalG: 65 }).proteinG,
+    c.previewDailySummary(today, soy, 1, { bedtimeMin: 0, proteinGoalG: 65 }).sugarG]
+);
+const frozenToday = Object.freeze([Object.freeze({ timeMin: 540, proteinG: 20, sugarG: 3, caffeineMg: 0 })]);
+const frozenTodayCopy = JSON.stringify(frozenToday);
+c.compareDrinkChoices(frozenToday, soy, americano, 1, 1, { bedtimeMin: 0, proteinGoalG: 65 });
+assert.strictEqual(JSON.stringify(frozenToday), frozenTodayCopy);
+
 console.log('모든 테스트 통과');

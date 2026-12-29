@@ -107,9 +107,22 @@ fieldset input { width: 18px; height: 18px; accent-color: #1e6b52; }
 .sheet-actions .plain, .sheet-actions .primary { min-height: 48px; border-radius: 12px; }
 .sheet-actions .plain { border: 1px solid #cbd2ca; }
 
+.home-links { display: flex; gap: 12px; flex-wrap: wrap; justify-content: flex-end; }
+.compare-select { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #3f4540; }
+.compare-select select { height: 46px; width: 100%; padding: 0 12px; border: 1px solid #aab2a9; border-radius: 10px; background: #fff; color: #1a1d1a; font: inherit; font-size: 16px; }
+.compare-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.compare-side { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.compare-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.compare-table th, .compare-table td { padding: 8px 4px; border-bottom: 1px solid #e3e7e2; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.compare-table thead th { color: #5b625c; font-weight: 700; }
+.compare-actions { display: flex; flex-direction: column; gap: 8px; }
+.compare-cancel { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; }
+
 @media (max-width: 360px) {
   .app { padding-left: 14px; padding-right: 14px; }
   .card { padding: 14px; }
   .drinks { grid-template-columns: 1fr; }
+  .compare-grid { grid-template-columns: 1fr; }
+  .compare-table { font-size: 12px; }
   .value, .value small { font-size: 14px; }
 }

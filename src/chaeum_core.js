@@ -91,6 +91,16 @@ function compareDrinkNutrients(left, right, leftPortion = 1, rightPortion = 1) {
   };
 }
 
+// 두 음료를 같은 섭취량 기준으로 비교하고, 각각을 마신 뒤의 오늘 합계를 미리보기와 같은 방식으로 구한다.
+function compareDrinkChoices(entries, left, right, leftPortion, rightPortion, profile) {
+  return {
+    current: dailySummary(entries, profile),
+    nutrients: compareDrinkNutrients(left, right, leftPortion, rightPortion),
+    leftExpected: previewDailySummary(entries, left, leftPortion, profile),
+    rightExpected: previewDailySummary(entries, right, rightPortion, profile),
+  };
+}
+
 function remainingIntake(summary, profile) {
   return {
     proteinToGoalG: profile.proteinGoalG ? round1(Math.max(profile.proteinGoalG - summary.proteinG, 0)) : null,
@@ -148,5 +158,5 @@ export {
   proteinPer100ml, proteinConsumed, pricePerProteinGram,
   cutoffMinutes, isLateCaffeine, dailySummary, fmtTime,
   knownNutrient, scaleNutrient, portionFromMl, intakeFromDrink,
-  previewDailySummary, compareDrinkNutrients, remainingIntake
+  previewDailySummary, compareDrinkNutrients, compareDrinkChoices, remainingIntake
 };

@@ -5,6 +5,7 @@ import { amountText } from './amountText.js'
 import { normalizeDrink } from './drinkModel.js'
 import DrinkScreen from './DrinkScreen.jsx'
 import PreviewSheet from './PreviewSheet.jsx'
+import CompareScreen from './CompareScreen.jsx'
 
 // 내 설정: 나중에 온보딩 화면에서 입력받는다. bedtimeMin 0 = 밤 12시 취침
 const PROFILE = { proteinGoalG: 65, bedtimeMin: 0, timeAlerts: true, pregnant: false }
@@ -170,6 +171,16 @@ export default function App() {
     )
   }
 
+  if (hash === '#compare') {
+    return (
+      <>
+        {warning}
+        <CompareScreen drinks={drinks} entries={entries} profile={PROFILE}
+          onRecord={(drink, amount) => { addEntry(drink, amount); window.location.hash = '#home' }} />
+      </>
+    )
+  }
+
   const caffeineNote = summary.overLimit
     ? `오늘 카페인이 권고량 ${summary.caffeineLimitMg}mg을 넘었어요.`
     : '식약처 성인 최대 권고량 기준 · 민감하면 더 낮게 설정'
@@ -215,7 +226,10 @@ export default function App() {
         <section className="card">
           <div className="row">
             <h2>내 음료 원탭 추가</h2>
-            <a href="#drinks">전체 보기</a>
+            <span className="home-links">
+              <a href="#compare">두 음료 비교</a>
+              <a href="#drinks">전체 보기</a>
+            </span>
           </div>
           {drinks.length === 0 && <p className="note">음료가 없어요. 오른쪽 위에서 추가해 보세요.</p>}
           <div className="drinks">
