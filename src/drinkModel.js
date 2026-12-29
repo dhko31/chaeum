@@ -1,4 +1,5 @@
 import { DRINK_CATEGORIES, RELIABILITY_LEVELS } from './chaeum_core.js'
+import { factFromStored, numericFromFact } from './nutrientFact.js'
 
 const SAMPLE_SOURCE = {
   label: '화면 확인용 예시 값',
@@ -40,10 +41,25 @@ function defaultSource(drink) {
 }
 
 // 영양성분별 출처. 값이 없으면 미확인으로 두고, 이후 성분마다 다른 출처를 붙일 수 있다.
+function nutrientUnit(key) {
+  return key === 'caffeineMg' ? 'mg' : 'g'
+}
+
+function normalizeNutrientFacts(drink) {
+  const basisMl = drink.servingMl ?? drink.nutritionBasisMl ?? null
+  return {
+    proteinG: factFromStored(drink.proteinG, drink.nutrientFacts?.proteinG, 'g', basisMl),
+    caffeineMg: factFromStored(drink.caffeineMg, drink.nutrientFacts?.caffeineMg, 'mg', basisMl),
+    sugarG: factFromStored(drink.sugarG, drink.nutrientFacts?.sugarG, 'g', basisMl),
+  }
+}
+
 function normalizeNutrientSources(drink, source) {
   const next = {}
   for (const key of NUTRIENT_KEYS) {
-    if (drink[key] == null) next[key] = { ...UNVERIFIED_SOURCE }
+    const fact = drink.nutrientFacts?.[key]
+    const known = drink[key] != null || fact?.kind === 'lessThan' || fact?.kind === 'notDetected'
+    if (!known) next[key] = { ...UNVERIFIED_SOURCE }
     else next[key] = cleanSource(drink.nutrientSources?.[key], source)
   }
   return next
@@ -68,11 +84,18 @@ export function normalizeDrink(drink) {
     version: drink.version ?? null,
     nutritionBasis: drink.nutritionBasis ?? null,
     nutritionBasisMl: drink.nutritionBasisMl ?? null,
+    labeledFacts: drink.labeledFacts ?? null,
+    conversions: drink.conversions ?? null,
     source,
   }
+  const nutrientFacts = normalizeNutrientFacts(normalized)
   return {
     ...normalized,
-    nutrientSources: normalizeNutrientSources(normalized, source),
+    proteinG: numericFromFact(nutrientFacts.proteinG),
+    caffeineMg: numericFromFact(nutrientFacts.caffeineMg),
+    sugarG: numericFromFact(nutrientFacts.sugarG),
+    nutrientFacts,
+    nutrientSources: normalizeNutrientSources({ ...normalized, nutrientFacts }, source),
   }
 }
 
@@ -109,6 +132,12 @@ export function applyDrinkEdit(prev, next) {
     if (!sameNutrient(current[key], next[key])) {
       nutrientChanged = true
       merged.nutrientSources[key] = next[key] == null ? { ...UNVERIFIED_SOURCE } : { ...USER_SOURCE }
+      merged.nutrientFacts = {
+        ...(merged.nutrientFacts || current.nutrientFacts),
+        [key]: next[key] == null
+          ? { kind: 'missing', value: null, unit: nutrientUnit(key), basisMl: current.servingMl, lessThan: null, labeledText: '미입력' }
+          : { kind: 'exact', value: next[key], unit: nutrientUnit(key), basisMl: current.servingMl, lessThan: null, labeledText: `${next[key]}${nutrientUnit(key)}` },
+      }
     }
   }
   if (nutrientChanged) merged.source = { ...USER_SOURCE }

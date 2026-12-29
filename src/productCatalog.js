@@ -1,5 +1,7 @@
-import { proteinConsumed } from './chaeum_core.js'
 import { NUTRIENT_KEYS, normalizeDrink } from './drinkModel.js'
+import {
+  convertFact, exactFact, factText, lessThanFact, missingFact, notDetectedFact, numericFromFact,
+} from './nutrientFact.js'
 
 export const CATALOG_CHECKED_AT = '2026-12-30'
 
@@ -19,27 +21,51 @@ function officialSource(label, url) {
   return { label, url, checkedAt: CATALOG_CHECKED_AT, reliability: 'official' }
 }
 
+function catalogFact(value, unit, basisMl, kind, lessThan) {
+  if (kind === 'lessThan') return lessThanFact(lessThan, unit, basisMl)
+  if (kind === 'notDetected') return notDetectedFact(unit, basisMl)
+  if (value == null) return missingFact(unit, basisMl)
+  return exactFact(value, unit, basisMl)
+}
+
+function labeledFactsOf(fields) {
+  const basisMl = fields.nutritionBasisMl
+  const caffeineBasisMl = fields.caffeineBasisMl ?? basisMl
+  return {
+    proteinG: catalogFact(fields.proteinG, 'g', basisMl, fields.proteinKind, fields.proteinLessThan),
+    caffeineMg: catalogFact(fields.caffeineMg, 'mg', caffeineBasisMl, fields.caffeineKind, fields.caffeineLessThan),
+    sugarG: catalogFact(fields.sugarG, 'g', basisMl, fields.sugarKind, fields.sugarLessThan),
+  }
+}
+
 function nutrientSources(product, source) {
   const next = {}
   for (const key of NUTRIENT_KEYS) {
-    next[key] = product[key] == null
-      ? { label: '미확인', url: source.url, checkedAt: source.checkedAt, reliability: 'unverified' }
-      : { ...source }
+    const fact = product.labeledFacts?.[key]
+    const known = fact && fact.kind !== 'missing'
+    next[key] = known
+      ? { ...source }
+      : { label: '미확인', url: source.url, checkedAt: source.checkedAt, reliability: 'unverified' }
   }
   return next
 }
 
 function product(fields) {
   const source = officialSource(fields.sourceLabel, fields.sourceUrl)
+  const labeledFacts = labeledFactsOf(fields)
   const item = {
     barcode: null,
     units: UNITS,
     sample: false,
     ...fields,
+    labeledFacts,
     source,
   }
   return {
     ...item,
+    proteinG: numericFromFact(labeledFacts.proteinG),
+    caffeineMg: numericFromFact(labeledFacts.caffeineMg),
+    sugarG: numericFromFact(labeledFacts.sugarG),
     nutrientSources: nutrientSources(item, source),
   }
 }
@@ -200,6 +226,8 @@ export const PRODUCT_CATALOG = [
     servingMl: 100,
     version: '1L',
     proteinG: null,
+    proteinKind: 'lessThan',
+    proteinLessThan: 1,
     caffeineMg: 300,
     sugarG: 0,
     nutritionBasis: 'per100ml',
@@ -219,6 +247,7 @@ export const PRODUCT_CATALOG = [
     version: '1L',
     proteinG: 1,
     caffeineMg: 0,
+    caffeineKind: 'notDetected',
     sugarG: 2,
     nutritionBasis: 'total',
     nutritionBasisMl: 1000,
@@ -246,10 +275,19 @@ export const PRODUCT_CATALOG = [
   }),
 ]
 
-function toServing(value, basisMl, servingMl) {
-  if (value == null) return null
-  if (!(basisMl > 0) || !(servingMl > 0) || basisMl === servingMl) return value
-  return proteinConsumed(value, basisMl, servingMl)
+function conversionNote(key, labeled, converted, fromMl, toMl, source) {
+  if (!labeled || labeled.kind === 'missing' || !(fromMl > 0) || !(toMl > 0) || fromMl === toMl) return null
+  return {
+    key,
+    method: `${fromMl}mL 기준 ${factText(labeled, labeled.unit)}를 ${toMl}mL 제공량으로 환산`,
+    fromMl,
+    toMl,
+    labeledText: factText(labeled, labeled.unit),
+    convertedText: factText(converted, converted.unit),
+    sourceUrl: source.url,
+    sourceLabel: source.label,
+    checkedAt: source.checkedAt,
+  }
 }
 
 // 카탈로그 제품을 기존 내 음료 형태로 바꾼다. 영양 계산은 drinkModel·chaeum_core를 그대로 쓴다.
@@ -257,6 +295,17 @@ export function productToDrink(item) {
   const servingMl = item.servingMl ?? item.volumeMl ?? null
   const basisMl = item.nutritionBasisMl ?? servingMl
   const caffeineBasisMl = item.caffeineBasisMl ?? basisMl
+  const labeledFacts = item.labeledFacts ?? labeledFactsOf(item)
+  const nutrientFacts = {
+    proteinG: convertFact(labeledFacts.proteinG, basisMl, servingMl),
+    caffeineMg: convertFact(labeledFacts.caffeineMg, caffeineBasisMl, servingMl),
+    sugarG: convertFact(labeledFacts.sugarG, basisMl, servingMl),
+  }
+  const conversions = [
+    conversionNote('proteinG', labeledFacts.proteinG, nutrientFacts.proteinG, basisMl, servingMl, item.source),
+    conversionNote('caffeineMg', labeledFacts.caffeineMg, nutrientFacts.caffeineMg, caffeineBasisMl, servingMl, item.source),
+    conversionNote('sugarG', labeledFacts.sugarG, nutrientFacts.sugarG, basisMl, servingMl, item.source),
+  ].filter(Boolean)
   return normalizeDrink({
     id: item.id,
     catalogId: item.id,
@@ -268,12 +317,15 @@ export function productToDrink(item) {
     volumeMl: item.volumeMl ?? null,
     servingMl,
     version: item.version ?? null,
-    proteinG: toServing(item.proteinG, basisMl, servingMl),
-    sugarG: toServing(item.sugarG, basisMl, servingMl),
-    caffeineMg: toServing(item.caffeineMg, caffeineBasisMl, servingMl),
+    proteinG: numericFromFact(nutrientFacts.proteinG),
+    sugarG: numericFromFact(nutrientFacts.sugarG),
+    caffeineMg: numericFromFact(nutrientFacts.caffeineMg),
     nutritionBasis: item.nutritionBasis ?? null,
     nutritionBasisMl: item.nutritionBasisMl ?? null,
     caffeineBasisMl,
+    labeledFacts,
+    nutrientFacts,
+    conversions,
     units: item.units ?? UNITS,
     source: item.source,
     nutrientSources: item.nutrientSources,

@@ -172,4 +172,20 @@ assert.deepStrictEqual(zeroVsMissing.protein, { comparable: true, delta: 0 });
 assert.deepStrictEqual(zeroVsMissing.sugar, { comparable: false, delta: null });
 assert.deepStrictEqual(zeroVsMissing.caffeine, { comparable: true, delta: -132 });
 
+// 동일 용량 비교는 기존 섭취량 계산을 재사용한다
+const large = { name: '대용량', proteinG: 9.5, sugarG: 2, caffeineMg: 0, servingMl: 200 };
+const small = { name: '소용량', proteinG: 9, sugarG: 1.8, caffeineMg: 0, servingMl: 190 };
+const sameVolume = c.compareByVolume(small, large, 100);
+assert.strictEqual(sameVolume.comparable, true);
+assert.deepStrictEqual(
+  [sameVolume.nutrients.left.drankMl, sameVolume.nutrients.right.drankMl],
+  [100, 100]
+);
+assert.deepStrictEqual(
+  [sameVolume.nutrients.left.proteinG, sameVolume.nutrients.right.proteinG],
+  [4.7, 4.8]
+);
+assert.deepStrictEqual(sameVolume.nutrients.protein, { comparable: true, delta: 0.1 });
+assert.strictEqual(c.compareByVolume({ name: '용량없음', proteinG: 1 }, large, 100).comparable, false);
+
 console.log('모든 테스트 통과');

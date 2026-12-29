@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { amountText } from './amountText.js'
+import { conversionNotes, intakeAmountText, labeledAmountText } from './amountText.js'
 import { intakeFromDrink, portionFromMl, remainingIntake } from './chaeum_core.js'
-import { sourceText } from './reliability.js'
+import { factText, scaleFact } from './nutrientFact.js'
+import { nutrientSourceText, sourceText } from './reliability.js'
 
 const PORTIONS = [
   { value: 0.5, label: '반 잔' },
@@ -9,8 +10,9 @@ const PORTIONS = [
   { value: 2, label: '두 잔' },
 ]
 
-function sugarText(value) {
-  return value == null ? '미입력' : `${value}g`
+function sugarText(drink, previewDrink, portion) {
+  if (drink?.nutrientFacts?.sugarG) return factText(scaleFact(drink.nutrientFacts.sugarG, portion), 'g')
+  return previewDrink.sugarG == null ? '미입력' : `${previewDrink.sugarG}g`
 }
 
 export default function PreviewSheet({
@@ -44,11 +46,21 @@ export default function PreviewSheet({
       <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="preview-title">
         <div className="sheet-handle" />
         <h2 id="preview-title">{drink.name} 미리보기</h2>
-        <p className="note">{amountText(previewDrink)}{drink.sample && ' · 예시'}</p>
+        <p className="note">{intakeAmountText(drink, portion)}{drink.sample && ' · 예시'}</p>
         {drink.servingMl && (
           <p className="note">한 잔 기준 {drink.servingMl}mL · 지금 선택 {previewDrink.drankMl}mL</p>
         )}
+        {drink.volumeMl && (
+          <p className="note">총내용량 {drink.volumeMl}mL{drink.nutritionBasisMl ? ` · 영양성분 기준 ${drink.nutritionBasisMl}mL` : ''}</p>
+        )}
+        {labeledAmountText(drink) && <p className="note">{labeledAmountText(drink)}</p>}
+        {conversionNotes(drink).map((note) => (
+          <p key={note.key} className="note">{note.method} · {note.convertedText} · {note.sourceLabel} · 확인일 {note.checkedAt}</p>
+        ))}
         <p className="note">출처 {sourceText(drink.source)}</p>
+        <p className="note">단백질 {nutrientSourceText(drink, 'proteinG')}</p>
+        <p className="note">카페인 {nutrientSourceText(drink, 'caffeineMg')}</p>
+        <p className="note">총당류 {nutrientSourceText(drink, 'sugarG')}</p>
 
         <div className="portions" role="group" aria-label="섭취량">
           {PORTIONS.map((item) => (
@@ -86,7 +98,7 @@ export default function PreviewSheet({
           </div>
           <div>
             <dt>이 음료 당류</dt>
-            <dd>{sugarText(previewDrink.sugarG)}</dd>
+            <dd>{sugarText(drink, previewDrink, portion)}</dd>
           </div>
         </dl>
 
@@ -96,17 +108,29 @@ export default function PreviewSheet({
         )}
         <p className="note">라벨에 적힌 당류는 총당류입니다. WHO 유리당 권고는 하루 에너지의 10% 미만이며, 50g은 2,000kcal를 가정한 예시입니다. 사람마다 기준이 달라 이 합계와 바로 비교하지 않아요.</p>
         <p className="note">예상 합계만 보여 줍니다. 마실지 여부는 직접 정하면 됩니다.</p>
-        {expected.proteinMissingCount > current.proteinMissingCount && (
+        {expected.proteinMissingCount > current.proteinMissingCount && drink.nutrientFacts?.proteinG?.kind !== 'lessThan' && (
           <p className="alert">이 음료는 단백질이 미입력이라 예상 합계에 더하지 않아요.</p>
         )}
-        {expected.caffeineMissingCount > current.caffeineMissingCount && (
+        {expected.caffeineMissingCount > current.caffeineMissingCount && drink.nutrientFacts?.caffeineMg?.kind !== 'lessThan' && (
           <p className="alert">이 음료는 카페인이 미입력이라 예상 합계에 더하지 않아요.</p>
         )}
-        {expected.sugarMissingCount > current.sugarMissingCount && (
+        {expected.sugarMissingCount > current.sugarMissingCount && drink.nutrientFacts?.sugarG?.kind !== 'lessThan' && (
           <p className="alert">이 음료는 당류가 미입력이라 예상 합계에 더하지 않아요.</p>
         )}
-        {drink.sugarG === 0 && (
+        {drink.nutrientFacts?.sugarG?.kind === 'exact' && drink.sugarG === 0 && (
           <p className="note">이 음료의 당류는 0g으로 입력되어 있어요.</p>
+        )}
+        {drink.nutrientFacts?.proteinG?.kind === 'lessThan' && (
+          <p className="alert">단백질은 {drink.nutrientFacts.proteinG.labeledText}이라 정확한 숫자가 아니어서 예상 합계에 더하지 않아요.</p>
+        )}
+        {drink.nutrientFacts?.caffeineMg?.kind === 'lessThan' && (
+          <p className="alert">카페인은 {drink.nutrientFacts.caffeineMg.labeledText}이라 정확한 숫자가 아니어서 예상 합계에 더하지 않아요.</p>
+        )}
+        {drink.nutrientFacts?.sugarG?.kind === 'lessThan' && (
+          <p className="alert">당류는 {drink.nutrientFacts.sugarG.labeledText}이라 정확한 숫자가 아니어서 예상 합계에 더하지 않아요.</p>
+        )}
+        {drink.nutrientFacts?.caffeineMg?.kind === 'notDetected' && (
+          <p className="note">카페인은 공식 표시가 불검출입니다.</p>
         )}
 
         <div className="sheet-actions">

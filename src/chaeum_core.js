@@ -101,6 +101,21 @@ function compareDrinkChoices(entries, left, right, leftPortion, rightPortion, pr
   };
 }
 
+// 같은 mL를 마신다고 보고 기존 섭취량 비교를 재사용한다. 용량이 없으면 비교하지 않는다.
+function compareByVolume(left, right, volumeMl) {
+  const leftPortion = portionFromMl(left.servingMl, volumeMl);
+  const rightPortion = portionFromMl(right.servingMl, volumeMl);
+  if (leftPortion == null || rightPortion == null) {
+    return { comparable: false, leftPortion: null, rightPortion: null, nutrients: null };
+  }
+  return {
+    comparable: true,
+    leftPortion,
+    rightPortion,
+    nutrients: compareDrinkNutrients(left, right, leftPortion, rightPortion),
+  };
+}
+
 function remainingIntake(summary, profile) {
   return {
     proteinToGoalG: profile.proteinGoalG ? round1(Math.max(profile.proteinGoalG - summary.proteinG, 0)) : null,
@@ -158,5 +173,5 @@ export {
   proteinPer100ml, proteinConsumed, pricePerProteinGram,
   cutoffMinutes, isLateCaffeine, dailySummary, fmtTime,
   knownNutrient, scaleNutrient, portionFromMl, intakeFromDrink,
-  previewDailySummary, compareDrinkNutrients, compareDrinkChoices, remainingIntake
+  previewDailySummary, compareDrinkNutrients, compareDrinkChoices, compareByVolume, remainingIntake
 };

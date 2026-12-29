@@ -25,6 +25,11 @@ export function sourceText(source) {
 
 export function nutrientSourceText(drink, key) {
   const source = drink?.nutrientSources?.[key] || drink?.source
-  if (drink?.[key] == null) return '미입력 · 미확인'
+  const fact = drink?.nutrientFacts?.[key]
+  if (!fact || fact.kind === 'missing') {
+    if (drink?.[key] == null) return '미입력 · 미확인'
+  }
+  if (fact?.kind === 'lessThan') return `${sourceText(source)} · ${fact.labeledText}`
+  if (fact?.kind === 'notDetected') return `${sourceText(source)} · 불검출`
   return sourceText(source)
 }

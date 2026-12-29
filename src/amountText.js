@@ -1,13 +1,49 @@
-function nutrientText(label, value, unit) {
+import { factText, scaleFact } from './nutrientFact.js'
+
+function nutrientText(label, value, unit, fact) {
+  if (fact) return `${label} ${factText(fact, unit)}`
   if (value == null) return `${label} 미입력`
   return `${label} ${value}${unit}`
 }
 
-// 함량을 글자로: 미입력과 실제 0을 구분한다.
+// 함량을 글자로: 정확한 숫자, 미입력, 불검출, 특정 값 미만을 구분한다.
 export function amountText(d) {
   return [
-    nutrientText('단백질', d.proteinG, 'g'),
-    nutrientText('카페인', d.caffeineMg, 'mg'),
-    nutrientText('당류', d.sugarG, 'g'),
+    nutrientText('단백질', d.proteinG, 'g', d.nutrientFacts?.proteinG),
+    nutrientText('카페인', d.caffeineMg, 'mg', d.nutrientFacts?.caffeineMg),
+    nutrientText('당류', d.sugarG, 'g', d.nutrientFacts?.sugarG),
   ].join(' · ')
+}
+
+export function intakeAmountText(drink, portion = 1) {
+  if (!drink?.nutrientFacts) {
+    return amountText({
+      proteinG: drink?.proteinG,
+      caffeineMg: drink?.caffeineMg,
+      sugarG: drink?.sugarG,
+    })
+  }
+  return amountText({
+    ...drink,
+    nutrientFacts: {
+      proteinG: scaleFact(drink.nutrientFacts.proteinG, portion),
+      caffeineMg: scaleFact(drink.nutrientFacts.caffeineMg, portion),
+      sugarG: scaleFact(drink.nutrientFacts.sugarG, portion),
+    },
+  })
+}
+
+function labeledPart(label, fact, unit) {
+  const basis = fact?.basisMl ? ` · ${fact.basisMl}mL 기준` : ''
+  return `${label} ${factText(fact, unit)}${basis}`
+}
+
+export function labeledAmountText(drink) {
+  const facts = drink?.labeledFacts
+  if (!facts) return null
+  return `원본 표시 · ${labeledPart('단백질', facts.proteinG, 'g')} · ${labeledPart('카페인', facts.caffeineMg, 'mg')} · ${labeledPart('당류', facts.sugarG, 'g')}`
+}
+
+export function conversionNotes(drink) {
+  return Array.isArray(drink?.conversions) ? drink.conversions : []
 }

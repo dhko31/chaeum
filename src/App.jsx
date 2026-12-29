@@ -3,6 +3,7 @@ import { dailySummary, cutoffMinutes, fmtTime, intakeFromDrink, previewDailySumm
 import { DRINKS_KEY, ENTRIES_KEY, dateKey, loadDrinks, loadEntries, saveList } from './chaeum_storage.js'
 import { amountText } from './amountText.js'
 import { applyDrinkEdit } from './drinkModel.js'
+import { scaleFact } from './nutrientFact.js'
 import DrinkScreen from './DrinkScreen.jsx'
 import PreviewSheet from './PreviewSheet.jsx'
 import CompareScreen from './CompareScreen.jsx'
@@ -33,6 +34,16 @@ function timelineAmount(entry) {
   if (entry.caffeineMg) return '카페인'
   if (entry.sugarG == null) return '당류 미입력'
   return `당류 ${entry.sugarG}g`
+}
+
+function exclusionCounts(entries, key) {
+  let missing = 0
+  let lessThan = 0
+  for (const entry of entries) {
+    if (entry.nutrientFacts?.[key]?.kind === 'lessThan') lessThan += 1
+    else if (entry[key] == null) missing += 1
+  }
+  return { missing, lessThan }
 }
 
 // 게이지 한 줄: 막대는 100%에서 멈추고, 숫자는 dailySummary 값을 그대로 보여준다.
@@ -68,6 +79,9 @@ export default function App() {
   // 화면에는 오늘 기록만 보여준다. 지난 기록은 지우지 않고 남겨 두어 나중에 주간 리포트에 쓴다.
   const entries = allEntries.filter((e) => e.date === today)
   const summary = dailySummary(entries, PROFILE)
+  const proteinExclusion = exclusionCounts(entries, 'proteinG')
+  const caffeineExclusion = exclusionCounts(entries, 'caffeineMg')
+  const sugarExclusion = exclusionCounts(entries, 'sugarG')
   const todayText = new Date(`${today}T00:00`).toLocaleDateString('ko-KR', {
     month: 'long',
     day: 'numeric',
@@ -133,6 +147,11 @@ export default function App() {
       proteinG: consumed.proteinG,
       sugarG: consumed.sugarG,
       caffeineMg: consumed.caffeineMg,
+      nutrientFacts: drink.nutrientFacts ? {
+        proteinG: scaleFact(drink.nutrientFacts.proteinG, amount),
+        caffeineMg: scaleFact(drink.nutrientFacts.caffeineMg, amount),
+        sugarG: scaleFact(drink.nutrientFacts.sugarG, amount),
+      } : null,
       portion: consumed.portion,
       drankMl: consumed.drankMl,
       timeMin: now.getHours() * 60 + now.getMinutes(),
@@ -225,14 +244,23 @@ export default function App() {
             </div>
             <p className="note">라벨에 적힌 당류는 총당류입니다. WHO 유리당 권고는 하루 에너지의 10% 미만이며, 50g은 2,000kcal를 가정한 예시입니다. 사람마다 기준이 달라 이 합계와 바로 비교하지 않아요.</p>
           </div>
-          {summary.proteinMissingCount > 0 && (
-            <p className="alert">단백질을 적지 않은 음료 {summary.proteinMissingCount}잔은 합계에서 빠져 있어요.</p>
+          {proteinExclusion.missing > 0 && (
+            <p className="alert">단백질을 적지 않은 음료 {proteinExclusion.missing}잔은 합계에서 빠져 있어요.</p>
           )}
-          {summary.caffeineMissingCount > 0 && (
-            <p className="alert">카페인을 적지 않은 음료 {summary.caffeineMissingCount}잔은 합계에서 빠져 있어요.</p>
+          {proteinExclusion.lessThan > 0 && (
+            <p className="alert">단백질이 미만으로 표시된 음료 {proteinExclusion.lessThan}잔은 정확한 숫자가 아니라 합계에서 빠져 있어요.</p>
           )}
-          {summary.sugarMissingCount > 0 && (
-            <p className="alert">당류를 적지 않은 음료 {summary.sugarMissingCount}잔은 합계에서 빠져 있어요.</p>
+          {caffeineExclusion.missing > 0 && (
+            <p className="alert">카페인을 적지 않은 음료 {caffeineExclusion.missing}잔은 합계에서 빠져 있어요.</p>
+          )}
+          {caffeineExclusion.lessThan > 0 && (
+            <p className="alert">카페인이 미만으로 표시된 음료 {caffeineExclusion.lessThan}잔은 정확한 숫자가 아니라 합계에서 빠져 있어요.</p>
+          )}
+          {sugarExclusion.missing > 0 && (
+            <p className="alert">당류를 적지 않은 음료 {sugarExclusion.missing}잔은 합계에서 빠져 있어요.</p>
+          )}
+          {sugarExclusion.lessThan > 0 && (
+            <p className="alert">당류가 미만으로 표시된 음료 {sugarExclusion.lessThan}잔은 정확한 숫자가 아니라 합계에서 빠져 있어요.</p>
           )}
         </section>
 
