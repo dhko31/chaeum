@@ -151,4 +151,25 @@ const frozenTodayCopy = JSON.stringify(frozenToday);
 c.compareDrinkChoices(frozenToday, soy, americano, 1, 1, { bedtimeMin: 0, proteinGoalG: 65 });
 assert.strictEqual(JSON.stringify(frozenToday), frozenTodayCopy);
 
+// 같은 음료의 서로 다른 섭취량도 같은 계산으로 비교한다
+const sameDrink = c.compareDrinkChoices(today, soy, soy, 0.5, 2, { bedtimeMin: 0, proteinGoalG: 65 });
+assert.deepStrictEqual(
+  [sameDrink.nutrients.left.proteinG, sameDrink.nutrients.right.proteinG, sameDrink.nutrients.protein.delta],
+  [4.5, 18, 13.5]
+);
+assert.deepStrictEqual(
+  [sameDrink.leftExpected.proteinG, sameDrink.rightExpected.proteinG],
+  [24.5, 38]
+);
+
+// 용량이 없으면 mL 환산을 하지 않고, 실제 0과 미입력을 구분한다
+assert.strictEqual(c.portionFromMl(null, 120), null);
+const zeroVsMissing = c.compareDrinkNutrients(
+  { name: '아메리카노', proteinG: 0, sugarG: 0, caffeineMg: 132 },
+  { name: '수제', proteinG: 0, sugarG: null, caffeineMg: 0 }
+);
+assert.deepStrictEqual(zeroVsMissing.protein, { comparable: true, delta: 0 });
+assert.deepStrictEqual(zeroVsMissing.sugar, { comparable: false, delta: null });
+assert.deepStrictEqual(zeroVsMissing.caffeine, { comparable: true, delta: -132 });
+
 console.log('모든 테스트 통과');

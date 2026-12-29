@@ -1,21 +1,13 @@
 import { useMemo, useState } from 'react'
 import { amountText } from './amountText.js'
 import { compareDrinkChoices, intakeFromDrink, portionFromMl, remainingIntake } from './chaeum_core.js'
+import { nutrientSourceText, sourceText } from './reliability.js'
 
 const PORTIONS = [
   { value: 0.5, label: '반 잔' },
   { value: 1, label: '한 잔' },
   { value: 2, label: '두 잔' },
 ]
-
-const RELIABILITY_TEXT = {
-  official: '공식 표기',
-  label: '제품 라벨',
-  public: '공공 자료',
-  secondary: '2차 자료',
-  estimated: '추정·예시',
-  user: '직접 입력',
-}
 
 function nutrientText(value, unit) {
   return value == null ? '미입력' : `${value}${unit}`
@@ -27,19 +19,29 @@ function deltaText(item, unit) {
   return `${item.delta > 0 ? '+' : ''}${item.delta}${unit}`
 }
 
-function sourceText(drink) {
-  if (!drink?.source) return '출처 없음'
-  const reliability = RELIABILITY_TEXT[drink.source.reliability] || drink.source.reliability
-  return `${drink.source.label} · ${reliability}${drink.source.checkedAt ? ` · 확인일 ${drink.source.checkedAt}` : ''}`
+function choiceLabel(drink, portion, side) {
+  const intake = intakeFromDrink(drink, portion)
+  const amount = intake.drankMl == null ? `${portion}잔` : `${intake.drankMl}mL`
+  return `${side} · ${drink.name} · ${amount}`
 }
 
 function PortionPicker({ drink, portion, onPortion, label }) {
   const [custom, setCustom] = useState('')
+  const [mlNote, setMlNote] = useState('')
   const intake = drink ? intakeFromDrink(drink, portion) : null
 
   function applyCustomMl() {
+    if (!(drink.servingMl > 0)) {
+      setMlNote('용량이 확인되지 않아 mL로 환산할 수 없습니다. 잔 비율로만 비교합니다.')
+      return
+    }
     const next = portionFromMl(drink.servingMl, Number(custom))
-    if (next != null && next > 0) onPortion(next)
+    if (next != null && next > 0) {
+      setMlNote('')
+      onPortion(next)
+    } else {
+      setMlNote('마실 양을 1mL 이상 숫자로 적어 주세요.')
+    }
   }
 
   if (!drink) return null
@@ -52,8 +54,11 @@ function PortionPicker({ drink, portion, onPortion, label }) {
       ) : (
         <p className="note">용량이 없어 잔 비율로만 비교합니다.</p>
       )}
-      <p className="note">비교 근거 · {sourceText(drink)}</p>
-      <div className="portions" role="group" aria-label={`${drink.name} 섭취량`}>
+      <p className="note">비교 근거 · {sourceText(drink.source)}</p>
+      <p className="note">단백질 {nutrientSourceText(drink, 'proteinG')}</p>
+      <p className="note">카페인 {nutrientSourceText(drink, 'caffeineMg')}</p>
+      <p className="note">총당류 {nutrientSourceText(drink, 'sugarG')}</p>
+      <div className="portions" role="group" aria-label={`${label} 섭취량`}>
         {PORTIONS.map((item) => (
           <button key={item.value} type="button"
             className={portion === item.value ? 'portion active' : 'portion'}
@@ -63,34 +68,35 @@ function PortionPicker({ drink, portion, onPortion, label }) {
           </button>
         ))}
       </div>
-      {drink.servingMl && (
-        <label className="custom-ml">실제 마실 양 (mL)
-          <span>
-            <input value={custom} onChange={(e) => setCustom(e.target.value)} inputMode="decimal" placeholder={`예: ${drink.servingMl / 2}`} />
-            <button type="button" className="plain" onClick={applyCustomMl}>적용</button>
-          </span>
-        </label>
-      )}
+      <label className="custom-ml">실제 마실 양 (mL)
+        <span>
+          <input value={custom} onChange={(e) => setCustom(e.target.value)} inputMode="decimal"
+            placeholder={drink.servingMl ? `예: ${drink.servingMl / 2}` : '용량 미확인'} />
+          <button type="button" className="plain" onClick={applyCustomMl}>적용</button>
+        </span>
+      </label>
+      {mlNote && <p className="alert">{mlNote}</p>}
     </div>
   )
 }
 
 export default function CompareScreen({ drinks, entries, profile, onRecord }) {
   const [leftId, setLeftId] = useState(drinks[0]?.id ?? '')
-  const [rightId, setRightId] = useState(drinks[1]?.id ?? '')
+  const [rightId, setRightId] = useState(drinks[1]?.id ?? drinks[0]?.id ?? '')
   const [leftPortion, setLeftPortion] = useState(1)
   const [rightPortion, setRightPortion] = useState(1)
 
   const left = drinks.find((d) => d.id === leftId) || null
   const right = drinks.find((d) => d.id === rightId) || null
-  const sameDrink = left && right && left.id === right.id
   const result = useMemo(() => {
-    if (!left || !right || sameDrink) return null
+    if (!left || !right) return null
     return compareDrinkChoices(entries, left, right, leftPortion, rightPortion, profile)
-  }, [entries, left, right, leftPortion, rightPortion, profile, sameDrink])
+  }, [entries, left, right, leftPortion, rightPortion, profile])
 
   const leftRemain = result ? remainingIntake(result.leftExpected, profile) : null
   const rightRemain = result ? remainingIntake(result.rightExpected, profile) : null
+  const leftTitle = left ? choiceLabel(left, leftPortion, '첫 번째') : ''
+  const rightTitle = right ? choiceLabel(right, rightPortion, '두 번째') : ''
 
   return (
     <main className="app">
@@ -100,8 +106,8 @@ export default function CompareScreen({ drinks, entries, profile, onRecord }) {
       </header>
 
       <section className="card">
-        <p className="note">내 음료 두 개를 같은 섭취량 기준으로 비교합니다. 기록하기 전에는 오늘 기록이 바뀌지 않습니다.</p>
-        {drinks.length < 2 && <p className="alert">비교하려면 음료가 두 개 이상 필요해요.</p>}
+        <p className="note">내 음료를 고르고 각각의 섭취량을 정합니다. 같은 음료도 양이 다르면 비교할 수 있습니다. 기록하기 전에는 오늘 기록이 바뀌지 않습니다.</p>
+        {drinks.length === 0 && <p className="alert">비교하려면 내 음료가 필요해요.</p>}
         <label className="compare-select">첫 번째 음료
           <select value={leftId} onChange={(e) => { setLeftId(e.target.value); setLeftPortion(1) }}>
             {drinks.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
@@ -112,27 +118,26 @@ export default function CompareScreen({ drinks, entries, profile, onRecord }) {
             {drinks.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
           </select>
         </label>
-        {sameDrink && <p className="alert">서로 다른 음료를 골라 주세요.</p>}
       </section>
 
       {result && (
         <>
           <section className="card">
             <div className="compare-grid">
-              <PortionPicker key={left.id} drink={left} portion={leftPortion} onPortion={setLeftPortion} label={left.name} />
-              <PortionPicker key={right.id} drink={right} portion={rightPortion} onPortion={setRightPortion} label={right.name} />
+              <PortionPicker key={`left-${left.id}`} drink={left} portion={leftPortion} onPortion={setLeftPortion} label="첫 번째" />
+              <PortionPicker key={`right-${right.id}`} drink={right} portion={rightPortion} onPortion={setRightPortion} label="두 번째" />
             </div>
           </section>
 
           <section className="card">
             <h2>같은 기준의 차이</h2>
-            <p className="note">각 음료의 한 잔 함량에 선택한 섭취량을 곱한 값입니다. 두 번째 음료에서 첫 번째 음료를 뺀 차이입니다.</p>
+            <p className="note">각 음료의 한 잔 함량에 선택한 섭취량을 곱한 값입니다. 두 번째에서 첫 번째를 뺀 차이입니다.</p>
             <table className="compare-table">
               <thead>
                 <tr>
                   <th>항목</th>
-                  <th>{left.name}</th>
-                  <th>{right.name}</th>
+                  <th>{leftTitle}</th>
+                  <th>{rightTitle}</th>
                   <th>차이</th>
                 </tr>
               </thead>
@@ -175,36 +180,36 @@ export default function CompareScreen({ drinks, entries, profile, onRecord }) {
             <p className="note">지금 기록 {result.current.proteinG}g · {result.current.caffeineMg}mg · 총당류 {result.current.sugarG}g</p>
             <dl className="compare">
               <div>
-                <dt>{left.name} 후 단백질</dt>
+                <dt>{leftTitle} 후 단백질</dt>
                 <dd>{result.current.proteinG}g → {result.leftExpected.proteinG}g</dd>
               </div>
               <div>
-                <dt>{left.name} 후 카페인</dt>
+                <dt>{leftTitle} 후 카페인</dt>
                 <dd>{result.current.caffeineMg}mg → {result.leftExpected.caffeineMg}mg</dd>
               </div>
               <div>
-                <dt>{left.name} 후 총당류</dt>
+                <dt>{leftTitle} 후 총당류</dt>
                 <dd>{result.current.sugarG}g → {result.leftExpected.sugarG}g</dd>
               </div>
               <div>
-                <dt>{right.name} 후 단백질</dt>
+                <dt>{rightTitle} 후 단백질</dt>
                 <dd>{result.current.proteinG}g → {result.rightExpected.proteinG}g</dd>
               </div>
               <div>
-                <dt>{right.name} 후 카페인</dt>
+                <dt>{rightTitle} 후 카페인</dt>
                 <dd>{result.current.caffeineMg}mg → {result.rightExpected.caffeineMg}mg</dd>
               </div>
               <div>
-                <dt>{right.name} 후 총당류</dt>
+                <dt>{rightTitle} 후 총당류</dt>
                 <dd>{result.current.sugarG}g → {result.rightExpected.sugarG}g</dd>
               </div>
             </dl>
             <p className={result.leftExpected.overLimit ? 'note over-text' : 'note'}>
-              {left.name}: 카페인 권고량까지 {leftRemain.caffeineRoomMg}mg
+              {leftTitle}: 카페인 권고량까지 {leftRemain.caffeineRoomMg}mg
               {leftRemain.proteinToGoalG != null ? ` · 단백질 목표까지 ${leftRemain.proteinToGoalG}g` : ''}
             </p>
             <p className={result.rightExpected.overLimit ? 'note over-text' : 'note'}>
-              {right.name}: 카페인 권고량까지 {rightRemain.caffeineRoomMg}mg
+              {rightTitle}: 카페인 권고량까지 {rightRemain.caffeineRoomMg}mg
               {rightRemain.proteinToGoalG != null ? ` · 단백질 목표까지 ${rightRemain.proteinToGoalG}g` : ''}
             </p>
             {result.leftExpected.sugarMissingCount > result.current.sugarMissingCount && (
@@ -216,8 +221,8 @@ export default function CompareScreen({ drinks, entries, profile, onRecord }) {
             <p className="note">라벨에 적힌 당류는 총당류입니다. WHO 유리당 권고는 하루 에너지의 10% 미만이며, 50g은 2,000kcal를 가정한 예시입니다. 사람마다 기준이 달라 이 합계와 바로 비교하지 않아요.</p>
             <p className="note">차이와 예상 합계만 보여 줍니다. 어떤 음료를 마실지는 직접 정하면 됩니다.</p>
             <div className="compare-actions">
-              <button type="button" className="primary" onClick={() => onRecord(left, leftPortion)}>{left.name} 기록하기</button>
-              <button type="button" className="primary" onClick={() => onRecord(right, rightPortion)}>{right.name} 기록하기</button>
+              <button type="button" className="primary" onClick={() => onRecord(left, leftPortion)}>{leftTitle} 기록하기</button>
+              <button type="button" className="primary" onClick={() => onRecord(right, rightPortion)}>{rightTitle} 기록하기</button>
               <a className="plain compare-cancel" href="#home">취소하고 홈으로</a>
             </div>
           </section>
