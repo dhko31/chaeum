@@ -44,28 +44,39 @@ function knownNutrient(value) {
   return value != null && Number.isFinite(Number(value));
 }
 
+function positiveFinite(value) {
+  return Number.isFinite(value) && value > 0;
+}
+
+function parsePositiveMl(text) {
+  if (text == null || String(text).trim() === '') return null;
+  const value = Number(text);
+  return positiveFinite(value) ? value : null;
+}
+
 // 미입력은 비율을 곱해도 미입력으로 남긴다.
 function scaleNutrient(value, portion) {
-  if (!knownNutrient(value)) return null;
+  if (!knownNutrient(value) || !positiveFinite(portion)) return null;
   return round1(Number(value) * portion);
 }
 
 function portionFromMl(servingMl, drankMl) {
-  if (!(servingMl > 0) || !(drankMl >= 0)) return null;
+  if (!positiveFinite(servingMl) || !positiveFinite(drankMl)) return null;
   return drankMl / servingMl;
 }
 
 // 한 잔 기준 함량을 실제 섭취량으로 바꾼다. 이후 비교·미리보기가 이 결과만 읽는다.
 function intakeFromDrink(drink, portion = 1) {
+  const validPortion = positiveFinite(portion);
   return {
     name: drink.name,
     category: drink.category || 'other',
-    portion,
+    portion: validPortion ? portion : null,
     servingMl: knownNutrient(drink.servingMl) ? drink.servingMl : null,
-    drankMl: knownNutrient(drink.servingMl) ? round1(drink.servingMl * portion) : null,
-    proteinG: scaleNutrient(drink.proteinG, portion),
-    caffeineMg: scaleNutrient(drink.caffeineMg, portion),
-    sugarG: drink.sugarG == null ? null : scaleNutrient(drink.sugarG, portion),
+    drankMl: validPortion && knownNutrient(drink.servingMl) ? round1(drink.servingMl * portion) : null,
+    proteinG: validPortion ? scaleNutrient(drink.proteinG, portion) : null,
+    caffeineMg: validPortion ? scaleNutrient(drink.caffeineMg, portion) : null,
+    sugarG: !validPortion || drink.sugarG == null ? null : scaleNutrient(drink.sugarG, portion),
   };
 }
 
@@ -103,6 +114,9 @@ function compareDrinkChoices(entries, left, right, leftPortion, rightPortion, pr
 
 // 같은 mL를 마신다고 보고 기존 섭취량 비교를 재사용한다. 용량이 없으면 비교하지 않는다.
 function compareByVolume(left, right, volumeMl) {
+  if (!positiveFinite(volumeMl)) {
+    return { comparable: false, leftPortion: null, rightPortion: null, nutrients: null };
+  }
   const leftPortion = portionFromMl(left.servingMl, volumeMl);
   const rightPortion = portionFromMl(right.servingMl, volumeMl);
   if (leftPortion == null || rightPortion == null) {
@@ -117,9 +131,17 @@ function compareByVolume(left, right, volumeMl) {
 }
 
 function remainingIntake(summary, profile) {
+  const proteinComplete = (summary.proteinMissingCount ?? 0) === 0;
+  const caffeineComplete = (summary.caffeineMissingCount ?? 0) === 0;
+  const sugarComplete = (summary.sugarMissingCount ?? 0) === 0;
   return {
-    proteinToGoalG: profile.proteinGoalG ? round1(Math.max(profile.proteinGoalG - summary.proteinG, 0)) : null,
-    caffeineRoomMg: Math.max(summary.caffeineLimitMg - summary.caffeineMg, 0),
+    proteinToGoalG: profile.proteinGoalG && proteinComplete
+      ? round1(Math.max(profile.proteinGoalG - summary.proteinG, 0))
+      : null,
+    caffeineRoomMg: caffeineComplete ? Math.max(summary.caffeineLimitMg - summary.caffeineMg, 0) : null,
+    proteinComplete,
+    caffeineComplete,
+    sugarComplete,
   };
 }
 
@@ -139,7 +161,7 @@ function dailySummary(entries, profile) {
     // 당류를 적지 않은 음료는 0g으로 치지 않고 몇 잔인지 따로 센다.
     if (e.sugarG == null) sugarMissing++;
     else sugar += e.sugarG;
-    if ((e.caffeineMg || 0) > 0 && profile.timeAlerts && isLateCaffeine(e.timeMin, profile.bedtimeMin)) late++;
+    if ((e.caffeineMg || 0) > 0 && profile.timeAlerts && profile.bedtimeMin != null && isLateCaffeine(e.timeMin, profile.bedtimeMin)) late++;
   }
   return {
     proteinG: round1(protein),
@@ -172,6 +194,6 @@ export {
   DRINK_CATEGORIES, RELIABILITY_LEVELS,
   proteinPer100ml, proteinConsumed, pricePerProteinGram,
   cutoffMinutes, isLateCaffeine, dailySummary, fmtTime,
-  knownNutrient, scaleNutrient, portionFromMl, intakeFromDrink,
+  knownNutrient, scaleNutrient, portionFromMl, parsePositiveMl, intakeFromDrink,
   previewDailySummary, compareDrinkNutrients, compareDrinkChoices, compareByVolume, remainingIntake
 };

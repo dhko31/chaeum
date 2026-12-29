@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { conversionNotes, intakeAmountText, labeledAmountText } from './amountText.js'
-import { intakeFromDrink, portionFromMl, remainingIntake } from './chaeum_core.js'
+import { intakeFromDrink, parsePositiveMl, portionFromMl, remainingIntake } from './chaeum_core.js'
 import { factText, scaleFact } from './nutrientFact.js'
 import { nutrientSourceText, sourceText } from './reliability.js'
 
@@ -23,15 +23,17 @@ export default function PreviewSheet({
   const [custom, setCustom] = useState('')
   const [mlNote, setMlNote] = useState('')
   const caffeineNote = expected.overLimit
-    ? `이 양을 마시면 카페인 합계가 권고량 ${expected.caffeineLimitMg}mg을 넘습니다. 참고용 계산입니다.`
-    : `카페인 권고량까지 ${remain.caffeineRoomMg}mg 남아 있습니다.`
+    ? `이 양을 마시면 확인된 카페인 합계가 권고량 ${expected.caffeineLimitMg}mg을 넘습니다. 참고용 계산입니다.`
+    : remain.caffeineComplete
+      ? `확인된 카페인 합계 기준으로 권고량까지 ${remain.caffeineRoomMg}mg 남아 있습니다.`
+      : '미확인 카페인이 있어 남은 권고량을 정확히 계산할 수 없습니다. 확인된 합계만 보여 줍니다.'
 
   function applyCustomMl() {
     if (!(drink.servingMl > 0)) {
       setMlNote('용량이 확인되지 않아 mL로 환산할 수 없습니다. 잔 비율로만 계산합니다.')
       return
     }
-    const next = portionFromMl(drink.servingMl, Number(custom))
+    const next = portionFromMl(drink.servingMl, parsePositiveMl(custom))
     if (next != null && next > 0) {
       setMlNote('')
       onPortion(next)
@@ -105,6 +107,9 @@ export default function PreviewSheet({
         <p className={expected.overLimit ? 'note over-text' : 'note'}>{caffeineNote}</p>
         {remain.proteinToGoalG != null && (
           <p className="note">단백질 목표까지 {remain.proteinToGoalG}g 남아 있습니다. 식사로 먹은 양은 빠져 있습니다.</p>
+        )}
+        {profile.proteinGoalG && !remain.proteinComplete && (
+          <p className="alert">미확인 단백질이 있어 목표까지 남은 양을 정확히 계산할 수 없습니다. 확인된 합계만 보여 줍니다.</p>
         )}
         <p className="note">라벨에 적힌 당류는 총당류입니다. WHO 유리당 권고는 하루 에너지의 10% 미만이며, 50g은 2,000kcal를 가정한 예시입니다. 사람마다 기준이 달라 이 합계와 바로 비교하지 않아요.</p>
         <p className="note">예상 합계만 보여 줍니다. 마실지 여부는 직접 정하면 됩니다.</p>

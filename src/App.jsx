@@ -137,6 +137,7 @@ export default function App() {
   }
 
   function addEntry(drink, amount = 1) {
+    if (!(amount > 0) || !Number.isFinite(amount)) return
     const now = new Date()
     const consumed = intakeFromDrink(drink, amount)
     setToday(dateKey(now))

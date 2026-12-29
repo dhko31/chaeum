@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { intakeAmountText } from './amountText.js'
-import { compareByVolume, compareDrinkChoices, intakeFromDrink, portionFromMl, remainingIntake } from './chaeum_core.js'
+import { compareByVolume, compareDrinkChoices, intakeFromDrink, parsePositiveMl, portionFromMl, remainingIntake } from './chaeum_core.js'
 import { factText, scaleFact } from './nutrientFact.js'
 import { nutrientSourceText, sourceText } from './reliability.js'
 
@@ -47,7 +47,7 @@ function PortionPicker({ drink, portion, onPortion, label, locked }) {
       setMlNote('용량이 확인되지 않아 mL로 환산할 수 없습니다. 잔 비율로만 비교합니다.')
       return
     }
-    const next = portionFromMl(drink.servingMl, Number(custom))
+    const next = portionFromMl(drink.servingMl, parsePositiveMl(custom))
     if (next != null && next > 0) {
       setMlNote('')
       onPortion(next)
@@ -107,7 +107,7 @@ export default function CompareScreen({ drinks, entries, profile, onRecord }) {
 
   const left = drinks.find((d) => d.id === leftId) || null
   const right = drinks.find((d) => d.id === rightId) || null
-  const volume = Number(volumeMl)
+  const volume = parsePositiveMl(volumeMl)
   const volumeCompare = basis === 'volume' && left && right ? compareByVolume(left, right, volume) : null
   const effectiveLeft = basis === 'labeled' ? 1 : basis === 'volume' ? volumeCompare?.leftPortion : leftPortion
   const effectiveRight = basis === 'labeled' ? 1 : basis === 'volume' ? volumeCompare?.rightPortion : rightPortion
@@ -158,10 +158,13 @@ export default function CompareScreen({ drinks, entries, profile, onRecord }) {
             <input value={volumeMl} onChange={(e) => setVolumeMl(e.target.value)} inputMode="decimal" placeholder="예: 100" />
           </label>
         )}
-        <p className="note">지금 비교 기준 · {basisLabel}{basis === 'volume' && volume > 0 ? ` · ${volume}mL` : ''}</p>
+        <p className="note">지금 비교 기준 · {basisLabel}{basis === 'volume' && volume != null ? ` · ${volume}mL` : ''}</p>
       </section>
 
-      {basis === 'volume' && left && right && volumeCompare && !volumeCompare.comparable && (
+      {basis === 'volume' && volume == null && (
+        <p className="alert">동일 용량은 1mL 이상 숫자로 적어 주세요. 빈칸은 0mL로 보지 않습니다.</p>
+      )}
+      {basis === 'volume' && left && right && volume != null && volumeCompare && !volumeCompare.comparable && (
         <p className="alert">용량이 확인되지 않은 음료는 동일 용량으로 비교하지 않습니다.</p>
       )}
 
@@ -250,11 +253,15 @@ export default function CompareScreen({ drinks, entries, profile, onRecord }) {
               </div>
             </dl>
             <p className={result.leftExpected.overLimit ? 'note over-text' : 'note'}>
-              {leftTitle}: 카페인 권고량까지 {leftRemain.caffeineRoomMg}mg
+              {leftTitle}: {leftRemain.caffeineComplete
+                ? `확인된 카페인 합계 기준으로 권고량까지 ${leftRemain.caffeineRoomMg}mg`
+                : '미확인 카페인이 있어 남은 권고량을 정확히 계산할 수 없습니다'}
               {leftRemain.proteinToGoalG != null ? ` · 단백질 목표까지 ${leftRemain.proteinToGoalG}g` : ''}
             </p>
             <p className={result.rightExpected.overLimit ? 'note over-text' : 'note'}>
-              {rightTitle}: 카페인 권고량까지 {rightRemain.caffeineRoomMg}mg
+              {rightTitle}: {rightRemain.caffeineComplete
+                ? `확인된 카페인 합계 기준으로 권고량까지 ${rightRemain.caffeineRoomMg}mg`
+                : '미확인 카페인이 있어 남은 권고량을 정확히 계산할 수 없습니다'}
               {rightRemain.proteinToGoalG != null ? ` · 단백질 목표까지 ${rightRemain.proteinToGoalG}g` : ''}
             </p>
             {result.leftExpected.proteinMissingCount > result.current.proteinMissingCount && left.nutrientFacts?.proteinG?.kind !== 'lessThan' && (

@@ -74,6 +74,13 @@ assert.deepStrictEqual(compared.sugar, { comparable: false, delta: null });
 
 const remain = c.remainingIntake(preview, { proteinGoalG: 65 });
 assert.deepStrictEqual([remain.proteinToGoalG, remain.caffeineRoomMg], [27, 400]);
+assert.strictEqual(remain.caffeineComplete, true);
+const incompleteRemain = c.remainingIntake(
+  c.dailySummary([{ timeMin: 540, proteinG: 20, sugarG: 3, caffeineMg: null }], { bedtimeMin: 0, proteinGoalG: 65 }),
+  { proteinGoalG: 65 }
+);
+assert.strictEqual(incompleteRemain.caffeineRoomMg, null);
+assert.strictEqual(incompleteRemain.caffeineComplete, false);
 
 const missing = c.dailySummary([{ timeMin: 540, proteinG: null, caffeineMg: 0, sugarG: 0 }], { bedtimeMin: 0 });
 assert.deepStrictEqual([missing.proteinMissingCount, missing.caffeineMissingCount, missing.sugarMissingCount], [1, 0, 0]);
@@ -92,6 +99,13 @@ assert.deepStrictEqual(
 const customMl = c.intakeFromDrink(americano, c.portionFromMl(250, 80));
 assert.deepStrictEqual([customMl.caffeineMg, customMl.drankMl, customMl.proteinG, customMl.sugarG], [42.2, 80, 0, 0]);
 assert.strictEqual(c.portionFromMl(0, 80), null);
+assert.strictEqual(c.portionFromMl(250, 0), null);
+assert.strictEqual(c.portionFromMl(250, -10), null);
+assert.strictEqual(c.portionFromMl(250, Infinity), null);
+assert.strictEqual(c.portionFromMl(250, NaN), null);
+assert.strictEqual(c.parsePositiveMl(''), null);
+assert.strictEqual(c.parsePositiveMl('0'), null);
+assert.strictEqual(c.intakeFromDrink(americano, Infinity).caffeineMg, null);
 
 // 미입력은 비율을 곱해도 미입력이고, 0은 0으로 남는다
 const unknown = c.intakeFromDrink({ name: '수제라떼', proteinG: 5, sugarG: null, caffeineMg: null, servingMl: 300 }, 0.5);
