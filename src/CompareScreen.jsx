@@ -25,8 +25,10 @@ function nutrientText(drink, key, unit, portion, fallback) {
 function deltaText(item, unit, leftFact, rightFact) {
   if (!item.comparable) {
     if (leftFact?.kind === 'lessThan' || rightFact?.kind === 'lessThan') return '비교 불가 · 미만 표시'
+    if (leftFact?.kind === 'notDetected' || rightFact?.kind === 'notDetected' || item.notDetected) return '비교 불가 · 불검출'
     return '비교 불가 · 미입력'
   }
+  if (item.notDetected) return '같음 · 불검출'
   if (item.delta === 0) return '같음'
   return `${item.delta > 0 ? '+' : ''}${item.delta}${unit}`
 }
@@ -192,8 +194,8 @@ export default function CompareScreen({ drinks, entries, profile, onRecord }) {
               <tbody>
                 <tr>
                   <th>실제 섭취량</th>
-                  <td>{result.nutrients.left.drankMl == null ? '용량 미입력' : `${result.nutrients.left.drankMl}mL`}</td>
-                  <td>{result.nutrients.right.drankMl == null ? '용량 미입력' : `${result.nutrients.right.drankMl}mL`}</td>
+                  <td>{result.nutrients.left.drankMl == null ? '용량 미입력' : `${Math.round(result.nutrients.left.drankMl * 10) / 10}mL`}</td>
+                  <td>{result.nutrients.right.drankMl == null ? '용량 미입력' : `${Math.round(result.nutrients.right.drankMl * 10) / 10}mL`}</td>
                   <td>{result.nutrients.left.drankMl == null || result.nutrients.right.drankMl == null
                     ? '비교 불가'
                     : `${Math.round((result.nutrients.right.drankMl - result.nutrients.left.drankMl) * 10) / 10}mL`}</td>

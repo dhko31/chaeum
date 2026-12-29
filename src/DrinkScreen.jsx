@@ -34,8 +34,8 @@ function readForm(form) {
     caffeineMg: caffeine,
     servingMl: per100 ? volume : serving,
   }
-  if (![drink.proteinG, drink.sugarG, drink.caffeineMg].some((n) => n > 0)) {
-    return { error: '단백질, 당류, 카페인 중 하나는 0보다 커야 해요.' }
+  if (![drink.proteinG, drink.sugarG, drink.caffeineMg].some((n) => n != null)) {
+    return { error: '단백질, 당류, 카페인 중 하나는 적어 주세요. 0도 입력할 수 있어요.' }
   }
   return { drink }
 }

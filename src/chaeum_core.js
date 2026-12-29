@@ -12,12 +12,12 @@ const RELIABILITY_LEVELS = ['official', 'label', 'public', 'secondary', 'estimat
 // 2) 라벨 환산: 표시 기준(1병 또는 100mL)이 달라도 같은 단위로 맞춘다.
 function proteinPer100ml(labelProteinG, labelBasisMl) {
   if (labelBasisMl <= 0) throw new Error('표시 기준 용량은 0보다 커야 합니다');
-  return round1((labelProteinG / labelBasisMl) * 100);
+  return (labelProteinG / labelBasisMl) * 100;
 }
 
 // 실제로 마신 양 기준 단백질: 반 병만 마셨으면 절반만 더한다.
 function proteinConsumed(labelProteinG, labelBasisMl, drankMl) {
-  return round1((labelProteinG / labelBasisMl) * drankMl);
+  return (labelProteinG / labelBasisMl) * drankMl;
 }
 
 // 단백질 1g당 가격: '고단백' 문구와 실제 가성비를 구분한다.
@@ -57,7 +57,7 @@ function parsePositiveMl(text) {
 // 미입력은 비율을 곱해도 미입력으로 남긴다.
 function scaleNutrient(value, portion) {
   if (!knownNutrient(value) || !positiveFinite(portion)) return null;
-  return round1(Number(value) * portion);
+  return Number(value) * portion;
 }
 
 function portionFromMl(servingMl, drankMl) {
@@ -73,7 +73,7 @@ function intakeFromDrink(drink, portion = 1) {
     category: drink.category || 'other',
     portion: validPortion ? portion : null,
     servingMl: knownNutrient(drink.servingMl) ? drink.servingMl : null,
-    drankMl: validPortion && knownNutrient(drink.servingMl) ? round1(drink.servingMl * portion) : null,
+    drankMl: validPortion && knownNutrient(drink.servingMl) ? drink.servingMl * portion : null,
     proteinG: validPortion ? scaleNutrient(drink.proteinG, portion) : null,
     caffeineMg: validPortion ? scaleNutrient(drink.caffeineMg, portion) : null,
     sugarG: !validPortion || drink.sugarG == null ? null : scaleNutrient(drink.sugarG, portion),
@@ -84,7 +84,13 @@ function previewDailySummary(entries, drink, portion, profile, timeMin = 0) {
   return dailySummary([...entries, { ...intakeFromDrink(drink, portion), timeMin }], profile);
 }
 
-function nutrientDelta(left, right) {
+function nutrientDelta(left, right, leftFact, rightFact) {
+  if (leftFact?.kind === 'notDetected' || rightFact?.kind === 'notDetected') {
+    if (leftFact?.kind === 'notDetected' && rightFact?.kind === 'notDetected') {
+      return { comparable: true, delta: 0, notDetected: true };
+    }
+    return { comparable: false, delta: null, notDetected: true };
+  }
   if (!knownNutrient(left) || !knownNutrient(right)) return { comparable: false, delta: null };
   return { comparable: true, delta: round1(Number(right) - Number(left)) };
 }
@@ -96,9 +102,9 @@ function compareDrinkNutrients(left, right, leftPortion = 1, rightPortion = 1) {
   return {
     left: a,
     right: b,
-    protein: nutrientDelta(a.proteinG, b.proteinG),
-    caffeine: nutrientDelta(a.caffeineMg, b.caffeineMg),
-    sugar: nutrientDelta(a.sugarG, b.sugarG),
+    protein: nutrientDelta(a.proteinG, b.proteinG, left.nutrientFacts?.proteinG, right.nutrientFacts?.proteinG),
+    caffeine: nutrientDelta(a.caffeineMg, b.caffeineMg, left.nutrientFacts?.caffeineMg, right.nutrientFacts?.caffeineMg),
+    sugar: nutrientDelta(a.sugarG, b.sugarG, left.nutrientFacts?.sugarG, right.nutrientFacts?.sugarG),
   };
 }
 

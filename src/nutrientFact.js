@@ -40,23 +40,30 @@ export function numericFromFact(fact) {
   return null
 }
 
+export function displayAmount(value) {
+  if (!Number.isFinite(value)) return value
+  const rounded = Math.round(value * 10) / 10
+  if (rounded === 0 && value > 0) return Math.round(value * 1000) / 1000
+  return rounded
+}
+
 export function factText(fact, unit) {
   if (!fact || fact.kind === 'missing') return '미입력'
   if (fact.kind === 'notDetected') return '불검출'
-  if (fact.kind === 'lessThan') return `${fact.lessThan}${unit || fact.unit} 미만`
-  return `${fact.value}${unit || fact.unit}`
+  if (fact.kind === 'lessThan') return `${displayAmount(fact.lessThan)}${unit || fact.unit} 미만`
+  return `${displayAmount(fact.value)}${unit || fact.unit}`
 }
 
 export function scaleFact(fact, portion) {
   if (!fact || fact.kind === 'missing') return fact
-  if (!(portion >= 0) || portion === 1) return fact
+  if (!Number.isFinite(portion) || portion <= 0 || portion === 1) return fact
   if (fact.kind === 'notDetected') return { ...fact, basisMl: fact.basisMl == null ? null : fact.basisMl * portion }
   if (fact.kind === 'lessThan') {
-    const lessThan = Math.round(fact.lessThan * portion * 10) / 10
-    return { ...fact, lessThan, basisMl: fact.basisMl == null ? null : fact.basisMl * portion, labeledText: `${lessThan}${fact.unit} 미만` }
+    const lessThan = fact.lessThan * portion
+    return { ...fact, lessThan, basisMl: fact.basisMl == null ? null : fact.basisMl * portion, labeledText: `${displayAmount(lessThan)}${fact.unit} 미만` }
   }
-  const value = Math.round(fact.value * portion * 10) / 10
-  return { ...fact, value, basisMl: fact.basisMl == null ? null : fact.basisMl * portion, labeledText: `${value}${fact.unit}` }
+  const value = fact.value * portion
+  return { ...fact, value, basisMl: fact.basisMl == null ? null : fact.basisMl * portion, labeledText: `${displayAmount(value)}${fact.unit}` }
 }
 
 export function convertFact(fact, fromMl, toMl) {

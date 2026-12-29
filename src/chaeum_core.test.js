@@ -97,7 +97,7 @@ assert.deepStrictEqual(
   [18, 10, 380]
 );
 const customMl = c.intakeFromDrink(americano, c.portionFromMl(250, 80));
-assert.deepStrictEqual([customMl.caffeineMg, customMl.drankMl, customMl.proteinG, customMl.sugarG], [42.2, 80, 0, 0]);
+assert.deepStrictEqual([customMl.caffeineMg, customMl.drankMl, customMl.proteinG, customMl.sugarG], [42.24, 80, 0, 0]);
 assert.strictEqual(c.portionFromMl(0, 80), null);
 assert.strictEqual(c.portionFromMl(250, 0), null);
 assert.strictEqual(c.portionFromMl(250, -10), null);
@@ -195,11 +195,9 @@ assert.deepStrictEqual(
   [sameVolume.nutrients.left.drankMl, sameVolume.nutrients.right.drankMl],
   [100, 100]
 );
-assert.deepStrictEqual(
-  [sameVolume.nutrients.left.proteinG, sameVolume.nutrients.right.proteinG],
-  [4.7, 4.8]
-);
-assert.deepStrictEqual(sameVolume.nutrients.protein, { comparable: true, delta: 0.1 });
+assert.ok(Math.abs(sameVolume.nutrients.left.proteinG - (9 / 190) * 100) < 1e-10);
+assert.ok(Math.abs(sameVolume.nutrients.right.proteinG - 4.75) < 1e-10);
+assert.deepStrictEqual(sameVolume.nutrients.protein, { comparable: true, delta: 0 });
 assert.strictEqual(c.compareByVolume({ name: '용량없음', proteinG: 1 }, large, 100).comparable, false);
 
 console.log('모든 테스트 통과');

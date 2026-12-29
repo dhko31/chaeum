@@ -1,9 +1,9 @@
-import { factText, scaleFact } from './nutrientFact.js'
+import { displayAmount, factText, scaleFact } from './nutrientFact.js'
 
 function nutrientText(label, value, unit, fact) {
   if (fact) return `${label} ${factText(fact, unit)}`
   if (value == null) return `${label} 미입력`
-  return `${label} ${value}${unit}`
+  return `${label} ${displayAmount(value)}${unit}`
 }
 
 // 함량을 글자로: 정확한 숫자, 미입력, 불검출, 특정 값 미만을 구분한다.

@@ -1,6 +1,6 @@
 import assert from 'node:assert'
 import {
-  convertFact, exactFact, factFromStored, factText, lessThanFact, missingFact,
+  convertFact, displayAmount, exactFact, factFromStored, factText, lessThanFact, missingFact,
   notDetectedFact, numericFromFact, scaleFact,
 } from './nutrientFact.js'
 
@@ -24,5 +24,7 @@ assert.strictEqual(converted.value, 30)
 assert.strictEqual(converted.basisMl, 100)
 assert.strictEqual(scaleFact(lessThanFact(1, 'g', 100), 10).lessThan, 10)
 assert.strictEqual(numericFromFact(scaleFact(lessThanFact(1, 'g', 100), 10)), null)
+assert.notStrictEqual(factText(scaleFact(lessThanFact(1, 'g', 100), 0.01), 'g'), '0g 미만')
+assert.strictEqual(displayAmount(4.7368), 4.7)
 
 console.log('영양정보 표시 테스트 통과')
