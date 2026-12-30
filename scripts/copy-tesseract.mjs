@@ -4,6 +4,9 @@ import path from 'node:path'
 const root = path.dirname(new URL(import.meta.url).pathname)
 const dest = path.join(root, '..', 'public', 'tesseract')
 const files = [
+  ['node_modules/tesseract.js/LICENSE.md', 'tesseract-js.LICENSE.md'],
+  ['node_modules/tesseract.js/dist/worker.min.js.LICENSE.txt', 'worker.min.js.LICENSE.txt'],
+  ['node_modules/tesseract.js-core/LICENSE', 'tesseract-js-core.LICENSE'],
   ['node_modules/tesseract.js/dist/worker.min.js', 'worker.min.js'],
   ['node_modules/tesseract.js-core/tesseract-core-lstm.wasm.js', 'tesseract-core-lstm.wasm.js'],
   ['node_modules/tesseract.js-core/tesseract-core-lstm.wasm', 'tesseract-core-lstm.wasm'],

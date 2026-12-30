@@ -65,7 +65,7 @@ export function capacityKind(drink) {
 
 export function drankMlOf({ drankMl, portion, servingMl }) {
   if (knownMl(drankMl)) return drankMl
-  if (knownMl(portion) && knownMl(servingMl)) return servingMl * portion
+  if (knownMl(portion) && knownMl(servingMl)) return knownMl(servingMl * portion)
   return null
 }
 
@@ -74,7 +74,7 @@ export function fillRatio(source) {
   const capacityMl = vesselCapacityMl(source)
   const drankMl = drankMlOf(source || {})
   if (capacityMl == null || drankMl == null) return null
-  return Math.max(drankMl / capacityMl, 0)
+  return knownMl(drankMl / capacityMl)
 }
 
 export function vesselFillPlan(source, maxShown = 3) {
@@ -83,17 +83,22 @@ export function vesselFillPlan(source, maxShown = 3) {
   if (capacityMl == null || drankMl == null) {
     return { capacityMl, drankMl, units: [], shown: [], extra: 0, overflow: false }
   }
-  const full = Math.floor(drankMl / capacityMl)
-  const remainder = drankMl - full * capacityMl
-  const units = []
-  for (let i = 0; i < full; i += 1) units.push(1)
-  if (remainder > 0 || units.length === 0) units.push(remainder / capacityMl)
+  const ratio = drankMl / capacityMl
+  if (!Number.isFinite(ratio) || ratio <= 0 || ratio > Number.MAX_SAFE_INTEGER) {
+    return { capacityMl, drankMl, units: [], shown: [], extra: 0, overflow: drankMl > capacityMl }
+  }
+  const full = Math.floor(ratio)
+  const total = Math.ceil(ratio)
+  // 용기 수와 배열 길이를 분리한다. 직접 mL를 크게 입력해도 그림은 최대 3개만 만든다.
+  const cap = Number.isInteger(maxShown) ? Math.min(Math.max(maxShown, 0), 3) : 3
+  const shown = Array.from({ length: Math.min(total, cap) }, (_, i) =>
+    i < full ? 1 : Math.min((drankMl - full * capacityMl) / capacityMl, 1))
   return {
     capacityMl,
     drankMl,
-    units,
-    shown: units.slice(0, maxShown),
-    extra: Math.max(units.length - maxShown, 0),
+    units: shown,
+    shown,
+    extra: Math.max(total - shown.length, 0),
     overflow: drankMl > capacityMl,
   }
 }
@@ -102,7 +107,7 @@ export function sliderMaxMl(drink) {
   const servingMl = knownMl(drink?.servingMl)
   if (servingMl == null) return null
   const volumeMl = knownMl(drink?.volumeMl)
-  return Math.max(volumeMl ?? 0, servingMl * 2)
+  return knownMl(Math.max(volumeMl ?? 0, servingMl * 2))
 }
 
 export function sharedVolumeMaxMl(left, right) {
@@ -141,7 +146,9 @@ export function vesselCaption(source) {
   if (drankMl == null) return `${kind} · ${capacityText}`
   if (drankMl > capacityMl) {
     const units = drankMl / capacityMl
-    const unitText = Number.isInteger(units) ? `${units}개 분량` : `${units.toFixed(1)}개 분량`
+    const unitText = !Number.isFinite(units) || units > Number.MAX_SAFE_INTEGER
+      ? '용기 수 표시 범위 초과'
+      : Number.isInteger(units) ? `${units}개 분량` : `${units.toFixed(1)}개 분량`
     return `${kind} · ${drankMl}mL · ${capacityText} 기준 ${unitText}`
   }
   return `${kind} · ${drankMl}mL / ${capacityText}`

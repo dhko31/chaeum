@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { dailySummary, cutoffMinutes, fmtTime, intakeFromDrink, previewDailySummary } from './chaeum_core.js'
-import { DRINKS_KEY, ENTRIES_KEY, PROFILE_KEY, dateKey, loadDrinks, loadEntries, loadProfile, saveList } from './chaeum_storage.js'
+import { canScaleIntake, dailySummary, cutoffMinutes, fmtTime, intakeFromDrink, previewDailySummary } from './chaeum_core.js'
+import { DRINKS_KEY, ENTRIES_KEY, PROFILE_KEY, dateKey, loadDrinks, loadEntries, loadProfile, saveList, storageStatus } from './chaeum_storage.js'
 import { applyDrinkEdit } from './drinkModel.js'
 import { scaleFact } from './nutrientFact.js'
 import DrinkScreen from './DrinkScreen.jsx'
@@ -11,7 +11,7 @@ import ScanScreen from './ScanScreen.jsx'
 import RecapScreen from './RecapScreen.jsx'
 import SettingsScreen from './SettingsScreen.jsx'
 import { limitName, limitNote } from './profile.js'
-import { CaffeineGauge, NutrientChips, ProteinGauge, SugarTotal, TodaySummary } from './NutrientViz.jsx'
+import { CaffeineGauge, NutrientChips, ProteinGauge, QualityDisclosure, SugarTotal, TodaySummary } from './NutrientViz.jsx'
 import EntryRow from './EntryRow.jsx'
 import { clockText, sortByTime } from './entryTime.js'
 
@@ -43,6 +43,7 @@ export default function App() {
   const [hash, setHash] = useState(window.location.hash)
   const [today, setToday] = useState(() => dateKey())
   const [saveFailed, setSaveFailed] = useState(false)
+  const [storageHealth, setStorageHealth] = useState(storageStatus)
   const [previewDrink, setPreviewDrink] = useState(null)
   const [portion, setPortion] = useState(1)
   const [compareFocusId, setCompareFocusId] = useState(null)
@@ -66,7 +67,7 @@ export default function App() {
     const timer = setInterval(checkDate, 30_000)
     document.addEventListener('visibilitychange', checkDate)
     // 다른 탭에서 기록하면 이 탭에도 반영한다.
-    const syncTabs = () => { setAllEntries(loadEntries()); setDrinks(loadDrinks()); setProfile(loadProfile()) }
+    const syncTabs = () => { setAllEntries(loadEntries()); setDrinks(loadDrinks()); setProfile(loadProfile()); setStorageHealth(storageStatus()) }
     window.addEventListener('storage', syncTabs)
     // 화면 이동: 주소가 바뀌면 화면을 바꾸고 맨 위로 올린다. 브라우저 뒤로 가기도 된다.
     const changeScreen = () => { setHash(window.location.hash); setMoved(null); window.scrollTo({ top: 0 }) }
@@ -94,16 +95,20 @@ export default function App() {
   function update(next) {
     setAllEntries(next)
     setSaveFailed(!saveList(ENTRIES_KEY, next))
+    setStorageHealth(storageStatus())
   }
 
   function updateDrinks(next) {
     setDrinks(next)
     setSaveFailed(!saveList(DRINKS_KEY, next))
+    setStorageHealth(storageStatus())
   }
 
   function updateProfile(next) {
     setProfile(next)
-    return saveList(PROFILE_KEY, next)
+    const saved = saveList(PROFILE_KEY, next)
+    setStorageHealth(storageStatus())
+    return saved
   }
 
   // 같은 id가 있으면 고치고, 없으면 맨 뒤에 추가한다.
@@ -114,7 +119,7 @@ export default function App() {
   }
 
   function addEntry(drink, amount = 1) {
-    if (!(amount > 0) || !Number.isFinite(amount)) return
+    if (!canScaleIntake(drink, amount)) return false
     const now = new Date()
     const consumed = intakeFromDrink(drink, amount)
     setToday(dateKey(now))
@@ -137,6 +142,7 @@ export default function App() {
       } : null,
       nutrientSources: drink.nutrientSources ?? null,
       source: drink.source ?? null,
+      sample: Boolean(drink.sample),
       drinkId: drink.id ?? null,
       catalogId: drink.catalogId ?? null,
       brand: drink.brand ?? null,
@@ -147,6 +153,7 @@ export default function App() {
       drankMl: consumed.drankMl,
       timeMin: now.getHours() * 60 + now.getMinutes(),
     }])
+    return true
   }
 
   function openPreview(drink) {
@@ -161,8 +168,7 @@ export default function App() {
 
   function confirmPreview() {
     if (!previewDrink) return
-    addEntry(previewDrink, portion)
-    closePreview()
+    if (addEntry(previewDrink, portion)) closePreview()
   }
 
   // 마신 날짜와 시각만 바꾼다. 다른 날로 옮기면 오늘 목록에서 빠지므로 어디로 갔는지 알린다.
@@ -182,8 +188,13 @@ export default function App() {
     update(allEntries.filter((e) => e.id !== id))
   }
 
-  const warning = saveFailed && (
-    <p className="alert over" role="alert">저장하지 못했어요. 새로고침하면 사라질 수 있어요.</p>
+  const warning = (
+    <>
+      {saveFailed && <p className="alert over" role="alert">저장하지 못했어요. 새로고침하면 이번 변경이 사라질 수 있어요.</p>}
+      {storageHealth.unavailable && <p className="alert over" role="alert">브라우저 저장소를 읽을 수 없어요. 기록이 없는 것으로 확정할 수 없습니다.</p>}
+      {storageHealth.damaged && <p className="alert" role="alert">일부 저장값을 읽을 수 없어 사용할 수 있는 기록만 표시합니다. 변경을 저장할 때 손상된 원본을 먼저 기기에 보존합니다.</p>}
+      {storageHealth.backedUp && <p className="note" role="status">손상된 저장값의 원본이 이 브라우저의 복구용 저장소에 남아 있습니다.</p>}
+    </>
   )
   const previewExpected = previewDrink
     ? previewDailySummary(entries, previewDrink, portion, profile)
@@ -198,7 +209,7 @@ export default function App() {
     )
   }
 
-  if (hash === '#settings') return <SettingsScreen profile={profile} onSave={updateProfile} />
+  if (hash === '#settings') return <>{warning}<SettingsScreen profile={profile} onSave={updateProfile} /></>
 
   if (hash === '#scan') {
     return (
@@ -248,13 +259,13 @@ export default function App() {
       <>
         {warning}
         <CompareScreen drinks={drinks} entries={entries} profile={profile} initialLeftId={compareFocusId}
-          onRecord={(drink, amount) => { addEntry(drink, amount); window.location.hash = '#home' }} />
+          onRecord={(drink, amount) => { if (addEntry(drink, amount)) window.location.hash = '#home' }} />
       </>
     )
   }
 
   const caffeineNote = summary.overLimit
-    ? `오늘 카페인이 ${limitName(profile)} ${summary.caffeineLimitMg}mg을 넘었어요.`
+    ? `기록된 카페인 합계가 ${limitName(profile)} ${summary.caffeineLimitMg}mg을 넘었어요.`
     : limitNote(profile)
   return (
     <div className="shell">
@@ -267,6 +278,7 @@ export default function App() {
         {warning}
 
         <TodaySummary summary={summary} profile={profile} />
+        <QualityDisclosure quality={summary.quality} />
 
         <section className="card">
           <div className="row">
@@ -335,7 +347,7 @@ export default function App() {
           </ul>
           {profile.bedtimeMin != null && summary.lateCaffeineCount > 0 && (
             <p className="alert" role="status">
-              {fmtTime(cutoffMinutes(profile.bedtimeMin))} 이후에 마신 카페인이 있어요. 오늘 밤 잠들기 어려울 수 있어요.
+              {fmtTime(cutoffMinutes(profile.bedtimeMin))} 이후에 마신 카페인이 있어요. 취침 약 9시간 전을 참고 기준으로 표시하며, 실제 수면 영향을 예측하는 것은 아니에요.
             </p>
           )}
         </section>

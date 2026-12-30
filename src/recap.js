@@ -1,3 +1,4 @@
+import { nutrientQuality, summarizeQuality } from './dataQuality.js'
 import { dateKey } from './dateKey.js'
 
 const NUTRIENTS = [
@@ -27,9 +28,7 @@ export function periodDateKeys(today, days) {
 }
 
 export function nutrientMissing(entry, key) {
-  const factKey = key === 'proteinG' ? 'proteinG' : key === 'caffeineMg' ? 'caffeineMg' : 'sugarG'
-  if (entry?.nutrientFacts?.[factKey]?.kind === 'lessThan') return true
-  return entry?.[key] == null
+  return ['lessThan', 'missing'].includes(nutrientQuality(entry, key))
 }
 
 function sumConfirmed(entries, key) {
@@ -37,7 +36,7 @@ function sumConfirmed(entries, key) {
   let missing = 0
   for (const entry of entries) {
     if (nutrientMissing(entry, key)) missing += 1
-    else sum += Number(entry[key]) || 0
+    else if (nutrientQuality(entry, key) !== 'notDetected') sum += entry[key]
   }
   return { sum: round1(sum), missing }
 }
@@ -53,6 +52,7 @@ export function summarizeEntries(entries) {
       proteinMissing: 0,
       caffeineMissing: 0,
       sugarMissing: 0,
+      quality: summarizeQuality(entries),
     }
   }
   const protein = sumConfirmed(entries, 'proteinG')
@@ -67,6 +67,7 @@ export function summarizeEntries(entries) {
     proteinMissing: protein.missing,
     caffeineMissing: caffeine.missing,
     sugarMissing: sugar.missing,
+    quality: summarizeQuality(entries),
   }
 }
 

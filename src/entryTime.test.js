@@ -14,6 +14,10 @@ for (const bad of [{ date: '2026-12-30', time: '21:01' }, { date: '2026-12-31', 
   assert.ok(parseEntryWhen(bad, now).error, JSON.stringify(bad))
 }
 assert.equal(clockText(485), '08:05')
+assert.equal(clockText(null), '시각 미확인')
+assert.equal(clockText(0), '00:00')
+assert.ok(parseEntryWhen({ date: '2026-12-30', time: '08:05oops' }, now).error)
+assert.deepEqual(sortByTime([{ timeMin: null }, { timeMin: 0 }]).map((e) => e.timeMin), [0, null])
 assert.deepEqual(sortByTime([{ timeMin: 9 }, { timeMin: 3 }]).map((e) => e.timeMin), [3, 9])
 
 // 라떼는 단백질이 있어도 카페인을, 단백질 음료는 단백질을 크게 보여 준다.

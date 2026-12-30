@@ -72,7 +72,13 @@ const compared = c.compareDrinkNutrients(
 assert.deepStrictEqual(compared.protein, { comparable: true, delta: -4, displayDelta: -4 });
 assert.deepStrictEqual(compared.sugar, { comparable: false, delta: null });
 
-const remain = c.remainingIntake(preview, { proteinGoalG: 65 });
+const userSource = { reliability: 'user' };
+const sourcedPreview = c.previewDailySummary(
+  [{ proteinG: 20, caffeineMg: 0, sugarG: 3, source: userSource }],
+  { name: '두유', proteinG: 9, caffeineMg: 0, sugarG: 5, source: userSource }, 2, { proteinGoalG: 65 }
+);
+const remain = c.remainingIntake(sourcedPreview, { proteinGoalG: 65 });
+assert.equal(c.remainingIntake(preview, { proteinGoalG: 65 }).caffeineRoomMg, null);
 assert.deepStrictEqual([remain.proteinToGoalG, remain.caffeineRoomMg], [27, 400]);
 assert.strictEqual(remain.caffeineComplete, true);
 const incompleteRemain = c.remainingIntake(
@@ -211,4 +217,17 @@ assert.strictEqual(c.sharedScale(20, 9, undefined, null), 20);
 assert.strictEqual(c.sharedScale(132, 80, 400), 400);
 assert.strictEqual(c.sharedScale(0, 0), 1);
 
+// 유한한 수라도 환산이 안전하지 않으면 저장하거나 0으로 치지 않는다.
+assert.equal(c.parsePositiveMl('1e309'), null);
+assert.equal(c.parsePositiveMl('1e30'), null);
+assert.equal(c.parsePositiveMl('0x10'), null);
+assert.equal(c.parsePositiveMl(true), null);
+assert.equal(c.parsePositiveMl('0.5'), 0.5);
+assert.equal(c.portionFromMl(Number.MIN_VALUE, 1), null);
+assert.equal(c.canScaleIntake({ servingMl: 100, caffeineMg: Number.MAX_SAFE_INTEGER }, 2), false);
+assert.equal(c.canScaleIntake({ servingMl: 100, caffeineMg: 80 }, 2), true);
+assert.equal(c.scaleNutrient(-1, 1), null);
+assert.equal(c.scaleNutrient('5', 1), null);
+assert.equal(c.dailySummary([{ proteinG: '9' }, { proteinG: 5 }, { proteinG: -20 }], {}).proteinG, 5);
+assert.equal(c.dailySummary([{ proteinG: '9' }, { proteinG: 5 }, { proteinG: -20 }], {}).proteinMissingCount, 2);
 console.log('모든 테스트 통과');

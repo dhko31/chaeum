@@ -4,6 +4,7 @@ import { displayAmount } from './nutrientFact.js'
 import { amountText } from './amountText.js'
 import EntryRow from './EntryRow.jsx'
 import { clockText } from './entryTime.js'
+import { QualityDisclosure } from './NutrientViz.jsx'
 import { buildRecap, recapDay } from './recap.js'
 
 const NUTRIENT_OPTIONS = [
@@ -86,10 +87,11 @@ export default function RecapScreen({ entries, onWhen, onRemove }) {
           ))}
         </div>
         <p className="note">
-          확인된 {nutrient.label} 합계 {recap.totals.recorded ? nutrientText(recap.totals[nutrient.id], nutrient.unit) : '기록 없음'}
-          {incomplete ? ' · 미확인 기록이 있어 확인된 값만 더했습니다.' : ''}
+          기록된 {nutrient.label} 수치 합계 {recap.totals.recorded ? nutrientText(recap.totals[nutrient.id], nutrient.unit) : '기록 없음'}
+          {incomplete ? ' · 미입력·미만 표시를 숫자 합계에서 제외했습니다.' : ''}
         </p>
         <DayChart days={recap.daySummaries} nutrient={nutrient} />
+        <QualityDisclosure quality={recap.totals.quality} title="선택 기간 출처 구성" />
       </section>
 
       <section className="card">
@@ -108,13 +110,14 @@ export default function RecapScreen({ entries, onWhen, onRemove }) {
         {selected?.recorded && (
           <>
             <p className="note">
-              {selected.date} · 확인된 단백질 {nutrientText(selected.proteinG, 'g')}
+              {selected.date} · 기록 단백질 {nutrientText(selected.proteinG, 'g')}
               {selected.proteinMissing ? ` · 단백질 미확인 ${selected.proteinMissing}잔` : ''}
-              {' · '}확인된 카페인 {nutrientText(selected.caffeineMg, 'mg')}
+              {' · '}기록 카페인 {nutrientText(selected.caffeineMg, 'mg')}
               {selected.caffeineMissing ? ` · 카페인 미확인 ${selected.caffeineMissing}잔` : ''}
-              {' · '}확인된 총당류 {nutrientText(selected.sugarG, 'g')}
+              {' · '}기록 총당류 {nutrientText(selected.sugarG, 'g')}
               {selected.sugarMissing ? ` · 당류 미확인 ${selected.sugarMissing}잔` : ''}
             </p>
+            <QualityDisclosure quality={selected.quality} title="선택한 날짜 출처 구성" />
             <ul className="timeline">
               {selected.entries.map((entry) => (
                 <EntryRow key={entry.id} entry={entry} onWhen={onWhen} onRemove={onRemove} />
@@ -149,7 +152,7 @@ export default function RecapScreen({ entries, onWhen, onRemove }) {
       <section className="card">
         <h2>미확인 기록</h2>
         <p className="note">단백질 미확인 {recap.totals.proteinMissing}잔 · 카페인 미확인 {recap.totals.caffeineMissing}잔 · 총당류 미확인 {recap.totals.sugarMissing}잔</p>
-        <p className="note">미확인·미만 표시는 0으로 바꾸지 않습니다. 합계는 확인된 값만 포함합니다.</p>
+        <p className="note">미확인·미만 표시는 0으로 바꾸지 않습니다. 수치 합계에는 추정값도 포함될 수 있으며 출처 구성에서 구분합니다.</p>
       </section>
     </main>
   )

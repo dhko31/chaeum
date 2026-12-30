@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { intakeFromDrink, parsePositiveMl, portionFromMl, remainingIntake, sharedScale } from './chaeum_core.js'
+import { canScaleIntake, intakeFromDrink, parsePositiveMl, portionFromMl, remainingIntake, sharedScale } from './chaeum_core.js'
 import { factText, scaleFact } from './nutrientFact.js'
 import { limitName } from './profile.js'
-import { ExpectedStack, NutrientChips, ProductDetails } from './NutrientViz.jsx'
+import { ExpectedStack, NutrientChips, ProductDetails, QualityDisclosure } from './NutrientViz.jsx'
 import DrinkVessel from './DrinkVessel.jsx'
 import IntakeSlider from './IntakeSlider.jsx'
 
@@ -25,10 +25,10 @@ export default function PreviewSheet({
   const [custom, setCustom] = useState('')
   const [mlNote, setMlNote] = useState('')
   const caffeineNote = expected.overLimit
-    ? `이 양을 마시면 확인된 카페인 합계가 ${limitName(profile)} ${expected.caffeineLimitMg}mg을 넘습니다. 참고용 계산입니다.`
+    ? `이 양을 마시면 기록 수치 카페인 합계가 ${limitName(profile)} ${expected.caffeineLimitMg}mg을 넘습니다. 참고용 계산입니다.`
     : remain.caffeineComplete
-      ? `확인된 카페인 합계 기준으로 ${limitName(profile)}까지 ${remain.caffeineRoomMg}mg 남아 있습니다.`
-      : '미확인 카페인이 있어 남은 양을 정확히 계산할 수 없습니다. 확인된 합계만 보여 줍니다.'
+      ? `기록 수치 카페인 합계 기준으로 ${limitName(profile)}까지 ${remain.caffeineRoomMg}mg 남아 있습니다.`
+      : '추정·출처 미확인·불검출·미만·미입력 카페인이 있어 남은 양을 확정할 수 없습니다.'
 
   function applyCustomMl() {
     if (!(drink.servingMl > 0)) {
@@ -36,11 +36,11 @@ export default function PreviewSheet({
       return
     }
     const next = portionFromMl(drink.servingMl, parsePositiveMl(custom))
-    if (next != null && next > 0) {
+    if (next != null && canScaleIntake(drink, next)) {
       setMlNote('')
       onPortion(next)
     } else {
-      setMlNote('마실 양을 1mL 이상 숫자로 적어 주세요.')
+      setMlNote('0보다 큰 계산 가능한 용량을 적어 주세요.')
     }
   }
 
@@ -94,6 +94,7 @@ export default function PreviewSheet({
         <ExpectedStack label="총당류" unit="g" kind="sugar"
           current={current.sugarG} added={previewDrink.sugarG} expected={expected.sugarG}
           incomplete={expected.sugarMissingCount > 0} />
+        <QualityDisclosure quality={expected.quality} title="마신 뒤 예상 출처 구성" />
         <p className="note">이 음료 당류 {sugarText(drink, previewDrink, portion)}</p>
 
         <p className={expected.overLimit ? 'note over-text' : 'note'}>{caffeineNote}</p>
@@ -101,7 +102,7 @@ export default function PreviewSheet({
           <p className="note">단백질 목표까지 {remain.proteinToGoalG}g 남아 있습니다. 식사로 먹은 양은 빠져 있습니다.</p>
         )}
         {profile.proteinGoalG && !remain.proteinComplete && (
-          <p className="alert">미확인 단백질이 있어 목표까지 남은 양을 정확히 계산할 수 없습니다. 확인된 합계만 보여 줍니다.</p>
+          <p className="alert">단백질 정보에 불확실한 값이 있어 목표까지 남은 양을 확정할 수 없습니다.</p>
         )}
         <p className="note">라벨에 적힌 당류는 총당류입니다. WHO 유리당 권고는 하루 에너지의 10% 미만이며, 50g은 2,000kcal를 가정한 예시입니다. 사람마다 기준이 달라 이 합계와 바로 비교하지 않아요.</p>
         <p className="note">예상 합계만 보여 줍니다. 마실지 여부는 직접 정하면 됩니다.</p>
@@ -132,7 +133,8 @@ export default function PreviewSheet({
 
         <div className="sheet-actions">
           <button type="button" className="plain" onClick={onCancel}>취소</button>
-          <button type="button" className="primary" onClick={onConfirm}>기록하기</button>
+          {!canScaleIntake(drink, portion) && <p className="alert" role="alert">선택한 양이 계산 범위를 벗어났습니다. 다른 양을 선택해 주세요.</p>}
+          <button type="button" className="primary" disabled={!canScaleIntake(drink, portion)} onClick={onConfirm}>기록하기</button>
         </div>
       </div>
     </div>

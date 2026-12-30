@@ -1,0 +1,54 @@
+import assert from 'node:assert/strict'
+import { renderToStaticMarkup } from 'react-dom/server'
+import App from '../src/App.jsx'
+import PreviewSheet from '../src/PreviewSheet.jsx'
+import { ENTRIES_KEY, DRINKS_KEY, PROFILE_KEY, dateKey } from '../src/chaeum_storage.js'
+import { dailySummary, previewDailySummary } from '../src/chaeum_core.js'
+import { normalizeDrink } from '../src/drinkModel.js'
+import { normalizeProfile } from '../src/profile.js'
+
+const profile = normalizeProfile({ proteinGoalG: 45, customLimitMg: 200, bedtimeMin: 0 })
+const estimated = normalizeDrink({ id: 'example', name: '예시 음료', servingMl: 190, proteinG: 9, caffeineMg: 132, sugarG: 0, sample: true })
+const user = normalizeDrink({ id: 'mine', name: '직접 등록', servingMl: 190, proteinG: 7, caffeineMg: null, sugarG: 1.8 })
+const today = dateKey()
+const entries = [
+  { ...estimated, id: 'record', date: today, timeMin: 120 },
+  { id: 'old', name: '구 버전 음료', date: today, timeMin: 300, proteinG: 3, caffeineMg: 0, sugarG: 0 },
+]
+const data = new Map([
+  [ENTRIES_KEY, JSON.stringify(entries)],
+  [DRINKS_KEY, JSON.stringify([estimated, user])],
+  [PROFILE_KEY, JSON.stringify(profile)],
+])
+globalThis.localStorage = { getItem: (key) => data.get(key) ?? null, setItem: () => { throw new Error('unexpected write during rendering') } }
+globalThis.window = { location: { hash: '#home' } }
+const routes = [
+  ['#home', '오늘 마신 것', '추정·예시', '출처 미확인'],
+  ['#catalog', '카페 메뉴'],
+  ['#drinks', '내 음료', '직접 등록'],
+  ['#settings', '설정', '200'],
+  ['#scan', '촬영·선택'],
+  ['#compare', '음료 비교', '출처 구성'],
+  ['#recap', '나의 음료 리캡', '선택 기간 출처 구성'],
+]
+for (const [hash, ...labels] of routes) {
+  window.location.hash = hash
+  const html = renderToStaticMarkup(<App />)
+  for (const label of labels) assert.ok(html.includes(label), `${hash} missing ${label}`)
+  assert.doesNotMatch(html, /NaN|Infinity/)
+}
+const current = dailySummary(entries, profile)
+const expected = previewDailySummary(entries, estimated, 0.5, profile)
+const preview = renderToStaticMarkup(<PreviewSheet drink={estimated} portion={0.5} current={current} expected={expected}
+  profile={profile} onPortion={() => {}} onCancel={() => {}} onConfirm={() => {}} />)
+assert.ok(preview.includes('마신 뒤 예상 출처 구성'))
+assert.ok(preview.includes('남은 양을 확정할 수 없습니다'))
+assert.ok(preview.includes('198mg'))
+assert.doesNotMatch(preview, /NaN|Infinity/)
+window.location.hash = '#home'
+data.set(ENTRIES_KEY, JSON.stringify([entries[0], null, { ...entries[1], proteinG: -1 }]))
+const recovery = renderToStaticMarkup(<App />)
+assert.ok(recovery.includes('일부 저장값을 읽을 수 없어'))
+assert.ok(recovery.includes('예시 음료'))
+assert.doesNotMatch(recovery, /NaN|Infinity/)
+console.log('7개 hash 화면 + 미리보기 + 손상 데이터 정적 렌더 테스트 통과')

@@ -2,6 +2,7 @@ import { sharedScale } from './chaeum_core.js'
 import { displayAmount, factText, scaleFact } from './nutrientFact.js'
 import { conversionNotes, labeledAmountText } from './amountText.js'
 import { nutrientSourceText, sourceText } from './reliability.js'
+import { hasProvisionalQuality, QUALITY_LABELS, QUALITY_NUTRIENTS } from './dataQuality.js'
 
 const NUTRIENTS = [
   { key: 'proteinG', label: '단백질', unit: 'g', kind: 'protein' },
@@ -50,7 +51,7 @@ export function ProteinGauge({ value, goal, ratio, incomplete, note }) {
   const filled = goal != null && ratio != null ? Math.min(Math.max(ratio, 0), 1) : 0
   const label = goal != null
     ? `단백질 ${displayAmount(value)}g, 목표 ${goal}g`
-    : `단백질 확인된 합계 ${displayAmount(value)}g, 개인 목표 없음`
+    : `단백질 기록 수치 합계 ${displayAmount(value)}g, 개인 목표 없음`
 
   return (
     <div className="protein-gauge">
@@ -70,10 +71,10 @@ export function ProteinGauge({ value, goal, ratio, incomplete, note }) {
         )}
         <text className="semi-value" x="80" y="72" textAnchor="middle">{displayAmount(value)}g</text>
         <text className="semi-sub" x="80" y="90" textAnchor="middle">
-          {goal != null ? `목표 ${goal}g` : '확인된 합계'}
+          {goal != null ? `목표 ${goal}g` : '기록 합계'}
         </text>
       </svg>
-      {incomplete && <IncompleteMark>미확인·미만 표시가 있어 확인된 단백질만 더했습니다. 실제 전체 섭취량과는 다를 수 있습니다.</IncompleteMark>}
+      {incomplete && <IncompleteMark>미확인·미만 표시는 숫자 합계에서 제외했습니다. 실제 전체 섭취량과는 다를 수 있습니다.</IncompleteMark>}
       <p className="note">{note}</p>
     </div>
   )
@@ -98,7 +99,7 @@ export function CaffeineGauge({ value, limit, ratio, overLimit, incomplete, note
         <span>현재 {displayAmount(value)}mg</span>
         <span>참고 {limit}mg</span>
       </div>
-      {incomplete && <IncompleteMark>미확인·미만 표시가 있어 확인된 카페인만 더했습니다. 남은 양은 확정할 수 없습니다.</IncompleteMark>}
+      {incomplete && <IncompleteMark>미확인·미만 표시는 숫자 합계에서 제외했습니다. 남은 양은 확정할 수 없습니다.</IncompleteMark>}
       <p className={overLimit ? 'note over-text' : 'note'}>{note}</p>
     </div>
   )
@@ -112,10 +113,10 @@ export function SugarTotal({ value, incomplete }) {
         <span className="legend sugar">총당류</span>
       </div>
       <p className="sugar-amount">{displayAmount(value)}<small>g</small></p>
-      {incomplete && <IncompleteMark>미확인·미만 표시가 있어 확인된 총당류만 더했습니다. 실제 전체 섭취량과는 다를 수 있습니다.</IncompleteMark>}
+      {incomplete && <IncompleteMark>미확인·미만 표시는 숫자 합계에서 제외했습니다. 실제 전체 섭취량과는 다를 수 있습니다.</IncompleteMark>}
       <details className="details-fold">
         <summary>당류 기준 설명</summary>
-        <p className="note">확인된 총당류 합계입니다. 참고 상한으로 환산하지 않습니다.</p>
+        <p className="note">기록된 총당류 수치 합계입니다. 참고 상한으로 환산하지 않습니다.</p>
         <p className="note">라벨에 적힌 당류는 총당류입니다. WHO 유리당 권고는 하루 에너지의 10% 미만이며, 50g은 2,000kcal를 가정한 예시입니다. 사람마다 기준이 달라 이 합계와 바로 비교하지 않아요.</p>
       </details>
     </div>
@@ -144,9 +145,43 @@ export function TodaySummary({ summary, profile }) {
       <TodayTile label="단백질" kind="protein" value={summary.proteinG} unit="g" ratio={summary.proteinRatio}
         target={profile.proteinGoalG == null ? <a href="#settings">목표 정하기</a> : `목표 ${profile.proteinGoalG}g`} />
       <TodayTile label="카페인" kind="caffeine" value={summary.caffeineMg} unit="mg" ratio={summary.caffeineRatio}
-        over={summary.overLimit} target={summary.overLimit ? `${summary.caffeineLimitMg}mg 넘음` : `상한 ${summary.caffeineLimitMg}mg`} />
+        over={summary.overLimit} target={summary.overLimit ? `기록값 ${summary.caffeineLimitMg}mg 초과` : `참고 ${summary.caffeineLimitMg}mg`} />
       <TodayTile label="총당류" kind="sugar" value={summary.sugarG} unit="g" target="음료 합계" />
     </section>
+  )
+}
+
+// 출처의 품질은 수치 자체와 별개다. 추정도 기존 합계에 남겨 두고 그 몫을 분리해서 보여 준다.
+export function QualityDisclosure({ quality, title = '영양성분별 출처 구성' }) {
+  if (!quality || !QUALITY_NUTRIENTS.some(({ key }) =>
+    Object.values(quality[key] || {}).some((group) => group.count > 0))) return null
+  const provisional = hasProvisionalQuality(quality)
+  const flags = ['estimated', 'unverified', 'notDetected', 'lessThan', 'missing']
+    .filter((kind) => QUALITY_NUTRIENTS.some(({ key }) => quality[key][kind].count > 0))
+    .map((kind) => QUALITY_LABELS[kind])
+  return (
+    <div className="quality-disclosure">
+      {provisional && <p className="limit-mark">{flags.join(" · ")} 있음. 추정·출처 미확인 수치는 합계에 포함하고, 불검출·미만·미입력은 정확한 0으로 보지 않아요.</p>}
+      <details className="details-fold">
+        <summary>{title}</summary>
+        <div className="details-body">
+          {QUALITY_NUTRIENTS.map(({ key, label, unit }) => (
+            <div className="quality-nutrient" key={key}>
+              <strong>{label}</strong>
+              <ul className="quality-groups">
+                {Object.entries(quality[key]).filter(([, group]) => group.count > 0).map(([kind, group]) => (
+                  <li key={kind}>
+                    <span>{QUALITY_LABELS[kind]} · {group.count}건</span>
+                    {['official', 'user', 'estimated', 'unverified'].includes(kind) && <strong>{displayAmount(group.amount)}{unit}</strong>}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+          <p className="note">공식·라벨·공공 자료와 사용자 입력은 구분됩니다. 출처가 없는 옛 수치는 출처 미확인으로 표시합니다. 기록 당시 값을 기준으로 합니다.</p>
+        </div>
+      </details>
+    </div>
   )
 }
 
@@ -214,11 +249,11 @@ export function ExpectedStack({ label, unit, kind, current, added, expected, lim
         {addedOk && added > 0 && <div className={`stack-add ${kind}`} style={{ width: `${addedWidth}%` }} />}
       </div>
       <p className="note">
-        지금 {currentOk ? `${displayAmount(current)}${unit}` : '확인된 값 없음'}
+        지금 {currentOk ? `${displayAmount(current)}${unit}` : '기록 수치 없음'}
         {addedOk ? ` · 추가 ${displayAmount(added)}${unit}` : ' · 추가분 미확인·불검출·미만'}
         {limit != null ? ` · 참고 ${limit}${unit}` : ''}
       </p>
-      {incomplete && <IncompleteMark>확인된 합계만 이어서 보여 줍니다.</IncompleteMark>}
+      {incomplete && <IncompleteMark>미확인·미만 표시는 합계에서 제외합니다.</IncompleteMark>}
     </div>
   )
 }

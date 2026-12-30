@@ -21,7 +21,7 @@ export default function EntryRow({ entry, onWhen, onRemove }) {
 
   function open() {
     setError('')
-    setForm(form ? null : { date: entry.date, time: clockText(entry.timeMin) })
+    setForm(form ? null : { date: entry.date, time: Number.isInteger(entry.timeMin) && entry.timeMin >= 0 && entry.timeMin < 1440 ? clockText(entry.timeMin) : '' })
   }
 
   return (

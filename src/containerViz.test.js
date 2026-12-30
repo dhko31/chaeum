@@ -63,4 +63,13 @@ const sameVolume = compareByVolume(
 assert.notEqual(sameVolume.nutrients.protein.delta, 0)
 assert.equal(formatCompareDelta(sameVolume.nutrients.protein, 'g'), '표시 정밀도 미만')
 
+// 실제로 그리는 용기만 할당한다. 초대량·오버플로에도 무한 루프가 없다.
+const huge = vesselFillPlan({ servingMl: 190, drankMl: 190 * 1e12 })
+assert.deepEqual(huge.shown, [1, 1, 1])
+assert.equal(huge.units.length, 3)
+assert.equal(huge.extra, 1e12 - 3)
+assert.equal(vesselFillPlan({ servingMl: Number.MIN_VALUE, drankMl: Number.MAX_VALUE }).shown.length, 0)
+assert.equal(vesselFillPlan({ servingMl: 1, drankMl: 500 }, 1000000).shown.length, 3)
+assert.equal(fillRatio({ servingMl: Number.MAX_VALUE, portion: 2 }), null)
+
 console.log('containerViz tests passed')
