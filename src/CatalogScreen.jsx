@@ -3,12 +3,15 @@ import { DRINK_CATEGORIES } from './chaeum_core.js'
 import {
   CAFE_BRANDS, CATALOG_RESEARCH, CATEGORY_LABELS, PRODUCT_CATALOG, addCatalogDrink, catalogMetaText, findCatalogDrink, productToDrink, searchCatalog,
 } from './productCatalog.js'
+import { toggleCompareProduct } from './compareCatalog.js'
 import { NutrientChips, ProductDetails } from './NutrientViz.jsx'
 
-export default function CatalogScreen({ drinks, onAdd, onPreview }) {
+export default function CatalogScreen({ drinks, onAdd, onPreview, onCompare }) {
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState('all')
   const [message, setMessage] = useState(null)
+  const [compareIds, setCompareIds] = useState([])
+  const selected = compareIds.map((id) => PRODUCT_CATALOG.find((item) => item.id === id)).filter(Boolean)
   const results = useMemo(
     () => searchCatalog(PRODUCT_CATALOG, { query, category }),
     [query, category],
@@ -32,7 +35,7 @@ export default function CatalogScreen({ drinks, onAdd, onPreview }) {
   }
 
   return (
-    <main className="app">
+    <main className={compareIds.length ? "app catalog-has-selection" : "app"}>
       <header>
         <a className="back" href="#drinks">‹ 내 음료</a>
         <h1>제품 찾기</h1>
@@ -40,6 +43,7 @@ export default function CatalogScreen({ drinks, onAdd, onPreview }) {
 
       <section className="card">
         <p className="note">공식 제조사 정보로 확인한 제품만 보여 줍니다. 확인하지 못한 성분은 미입력으로 둡니다. 카페 컵용량은 액체 제공량으로 바꾸지 않습니다. 기존 예시 음료와는 따로 관리합니다.</p>
+        <p className="note">내 음료에 추가하지 않고도 제품을 두 개까지 골라 비교할 수 있어요.</p>
         <label className="compare-select">제품명 또는 브랜드
           <input value={query} onChange={(e) => { setQuery(e.target.value); setMessage(null) }}
             placeholder="예: 매일두유, 스타벅스, 메가MGC커피" />
@@ -82,8 +86,9 @@ export default function CatalogScreen({ drinks, onAdd, onPreview }) {
           {results.map((item) => {
             const drink = productToDrink(item)
             const added = Boolean(findCatalogDrink(drinks, item))
+            const picked = compareIds.includes(item.id)
             return (
-              <li key={item.id} className="catalog-item">
+              <li key={item.id} className={picked ? "catalog-item compare-picked" : "catalog-item"}>
                 <div className="what">
                   <strong>{item.kind === 'cafe' && item.version ? `${item.name} · ${item.version}` : item.name}</strong>
                   <span className="catalog-meta">{catalogMetaText(item)}</span>
@@ -92,6 +97,12 @@ export default function CatalogScreen({ drinks, onAdd, onPreview }) {
                 </div>
                 <div className="catalog-actions">
                   <button type="button" className="plain" onClick={() => onPreview(drink)}>미리보기</button>
+                  <button type="button" className={picked ? "portion active catalog-pick" : "portion catalog-pick"}
+                    aria-pressed={picked} aria-label={`${drink.name} 비교 ${picked ? '해제' : '선택'}`}
+                    disabled={!picked && compareIds.length >= 2}
+                    onClick={() => setCompareIds((ids) => toggleCompareProduct(ids, item.id))}>
+                    {picked ? '선택됨' : '비교에 담기'}
+                  </button>
                   {added ? (
                     <span className="note">이미 등록됨</span>
                   ) : (
@@ -116,6 +127,26 @@ export default function CatalogScreen({ drinks, onAdd, onPreview }) {
           ))}
         </ul>
       </section>
+      {selected.length > 0 && (
+        <section className="catalog-compare-tray" aria-label="비교할 제품">
+          <div className="row">
+            <strong>비교 {selected.length}/2</strong>
+            <button type="button" className="plain catalog-clear" onClick={() => setCompareIds([])}>선택 해제</button>
+          </div>
+          <div className="catalog-selected">
+            {selected.map((item) => (
+              <button key={item.id} type="button" className="catalog-selected-item"
+                aria-label={`${productToDrink(item).name} 비교 해제`}
+                onClick={() => setCompareIds((ids) => toggleCompareProduct(ids, item.id))}>
+                {productToDrink(item).name} ×
+              </button>
+            ))}
+          </div>
+          <button type="button" className="primary" onClick={() => onCompare(compareIds)}>
+            {selected.length === 2 ? '두 제품 비교하기' : '비교 화면에서 상대 고르기'}
+          </button>
+        </section>
+      )}
     </main>
   )
 }

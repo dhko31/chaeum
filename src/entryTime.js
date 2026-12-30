@@ -19,7 +19,12 @@ export function clockText(min) {
   return `${String(Math.floor(value / 60)).padStart(2, '0')}:${String(value % 60).padStart(2, '0')}`
 }
 
+const timeOrder = (entry) => Number.isInteger(entry.timeMin) && entry.timeMin >= 0 && entry.timeMin < 1440 ? entry.timeMin : Infinity
+export function compareEntryTime(a, b) {
+  const left = timeOrder(a)
+  const right = timeOrder(b)
+  return left === right ? 0 : left < right ? -1 : 1
+}
 export function sortByTime(entries) {
-  const timeOrder = (entry) => Number.isInteger(entry.timeMin) && entry.timeMin >= 0 && entry.timeMin < 1440 ? entry.timeMin : Infinity
-  return entries.slice().sort((a, b) => timeOrder(a) - timeOrder(b))
+  return entries.slice().sort(compareEntryTime)
 }

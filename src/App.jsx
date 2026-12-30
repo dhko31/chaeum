@@ -46,7 +46,7 @@ export default function App() {
   const [storageHealth, setStorageHealth] = useState(storageStatus)
   const [previewDrink, setPreviewDrink] = useState(null)
   const [portion, setPortion] = useState(1)
-  const [compareFocusId, setCompareFocusId] = useState(null)
+  const [compareSeed, setCompareSeed] = useState(null)
   const [moved, setMoved] = useState(null)
 
   // 화면에는 오늘 기록만 보여준다. 지난 기록은 지우지 않고 남겨 두어 나중에 주간 리포트에 쓴다.
@@ -70,7 +70,15 @@ export default function App() {
     const syncTabs = () => { setAllEntries(loadEntries()); setDrinks(loadDrinks()); setProfile(loadProfile()); setStorageHealth(storageStatus()) }
     window.addEventListener('storage', syncTabs)
     // 화면 이동: 주소가 바뀌면 화면을 바꾸고 맨 위로 올린다. 브라우저 뒤로 가기도 된다.
-    const changeScreen = () => { setHash(window.location.hash); setMoved(null); window.scrollTo({ top: 0 }) }
+    const changeScreen = () => {
+      const next = window.location.hash
+      setHash(next)
+      setMoved(null)
+      setPreviewDrink(null)
+      setPortion(1)
+      if (next !== '#compare') setCompareSeed(null)
+      window.scrollTo({ top: 0 })
+    }
     window.addEventListener('hashchange', changeScreen)
     return () => {
       clearInterval(timer)
@@ -220,7 +228,7 @@ export default function App() {
           onPreview={openPreview}
           onCompare={(drink) => {
             updateDrinks([...drinks, drink])
-            setCompareFocusId(drink.id)
+            setCompareSeed({ mineId: drink.id })
             window.location.hash = '#compare'
           }}
         />
@@ -236,7 +244,11 @@ export default function App() {
     return (
       <>
         {warning}
-        <CatalogScreen drinks={drinks} onAdd={updateDrinks} onPreview={openPreview} />
+        <CatalogScreen drinks={drinks} onAdd={updateDrinks} onPreview={openPreview}
+          onCompare={(catalogIds) => {
+            setCompareSeed({ catalogIds })
+            window.location.hash = '#compare'
+          }} />
         {previewDrink && previewExpected && (
           <PreviewSheet drink={previewDrink} portion={portion} current={summary} expected={previewExpected}
             profile={profile} onPortion={setPortion} onCancel={closePreview} onConfirm={confirmPreview} />
@@ -258,7 +270,7 @@ export default function App() {
     return (
       <>
         {warning}
-        <CompareScreen drinks={drinks} entries={entries} profile={profile} initialLeftId={compareFocusId}
+        <CompareScreen drinks={drinks} entries={entries} profile={profile} seed={compareSeed}
           onRecord={(drink, amount) => { if (addEntry(drink, amount)) window.location.hash = '#home' }} />
       </>
     )

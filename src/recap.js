@@ -1,5 +1,6 @@
 import { nutrientQuality, summarizeQuality } from './dataQuality.js'
 import { dateKey } from './dateKey.js'
+import { compareEntryTime } from './entryTime.js'
 
 const NUTRIENTS = [
   { key: 'proteinG', fact: 'proteinG', unit: 'g', label: '단백질' },
@@ -90,7 +91,7 @@ export function buildRecap(entries, { today = dateKey(), days = 7 } = {}) {
     const dayEntries = inPeriod
       .filter((entry) => entry.date === date)
       .slice()
-      .sort((a, b) => (a.timeMin || 0) - (b.timeMin || 0))
+      .sort(compareEntryTime)
     return { date, entries: dayEntries, ...summarizeEntries(dayEntries) }
   })
   const totals = summarizeEntries(inPeriod)
@@ -100,7 +101,7 @@ export function buildRecap(entries, { today = dateKey(), days = 7 } = {}) {
     dates,
     daySummaries: daysOut,
     entries: inPeriod.slice().sort((a, b) => {
-      if (a.date === b.date) return (a.timeMin || 0) - (b.timeMin || 0)
+      if (a.date === b.date) return compareEntryTime(a, b)
       return a.date < b.date ? -1 : 1
     }),
     totals,

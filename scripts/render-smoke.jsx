@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { renderToStaticMarkup } from 'react-dom/server'
 import App from '../src/App.jsx'
 import PreviewSheet from '../src/PreviewSheet.jsx'
+import CompareScreen from '../src/CompareScreen.jsx'
+import { PRODUCT_CATALOG, productToDrink } from '../src/productCatalog.js'
 import { ENTRIES_KEY, DRINKS_KEY, PROFILE_KEY, dateKey } from '../src/chaeum_storage.js'
 import { dailySummary, previewDailySummary } from '../src/chaeum_core.js'
 import { normalizeDrink } from '../src/drinkModel.js'
@@ -45,10 +47,22 @@ assert.ok(preview.includes('마신 뒤 예상 출처 구성'))
 assert.ok(preview.includes('남은 양을 확정할 수 없습니다'))
 assert.ok(preview.includes('198mg'))
 assert.doesNotMatch(preview, /NaN|Infinity/)
+const cafe = PRODUCT_CATALOG.find((item) => item.kind === 'cafe')
+const packaged = PRODUCT_CATALOG.find((item) => item.category === 'protein')
+const directCompare = renderToStaticMarkup(<CompareScreen drinks={[]} entries={entries} profile={profile}
+  seed={{ catalogIds: [cafe.id, packaged.id] }} onRecord={() => { throw new Error('comparison must not record') }} />)
+assert.ok(directCompare.includes(productToDrink(cafe).name))
+assert.ok(directCompare.includes(productToDrink(packaged).name))
+assert.ok(directCompare.includes('카탈로그 음료를 기록하면'))
+assert.ok(directCompare.includes('같은 기준의 차이'))
+const singleCandidate = renderToStaticMarkup(<CompareScreen drinks={[]} entries={entries} profile={profile}
+  seed={{ catalogIds: [cafe.id] }} onRecord={() => { throw new Error('comparison must not record') }} />)
+assert.ok(singleCandidate.includes('두 번째 음료를 골라 비교를 시작하세요.'))
+assert.ok(!singleCandidate.includes('같은 기준의 차이'))
 window.location.hash = '#home'
 data.set(ENTRIES_KEY, JSON.stringify([entries[0], null, { ...entries[1], proteinG: -1 }]))
 const recovery = renderToStaticMarkup(<App />)
 assert.ok(recovery.includes('일부 저장값을 읽을 수 없어'))
 assert.ok(recovery.includes('예시 음료'))
 assert.doesNotMatch(recovery, /NaN|Infinity/)
-console.log('7개 hash 화면 + 미리보기 + 손상 데이터 정적 렌더 테스트 통과')
+console.log('7개 hash 화면 + 카탈로그 직접 비교 + 미리보기 + 손상 데이터 정적 렌더 테스트 통과')
