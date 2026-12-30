@@ -46,7 +46,7 @@ export default function SettingsScreen({ profile, onSave }) {
         </label>
         <p className="note">
           {draft?.bedtimeMin != null
-            ? `${fmtTime(cutoffMinutes(draft.bedtimeMin))} 이후에 마신 카페인이 있으면 홈에서 알려 드려요. 잠들기 약 9시간 전이에요.`
+            ? `${fmtTime(cutoffMinutes(draft.bedtimeMin))} 이후에 마신 카페인이 있으면 홈에서 알려 드려요. 잠들기 약 9시간 전을 참고 기준으로 보여 드려요. 개인 수면 영향을 예측하지 않습니다.`
             : '정하면 늦은 시각에 마신 카페인을 홈에서 알려 드려요.'}
         </p>
         {form.bedtime && <button type="button" className="plain" onClick={() => set({ bedtime: '' })}>취침 시각 비우기</button>}

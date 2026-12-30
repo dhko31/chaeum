@@ -28,7 +28,7 @@ export default function IntakeSlider({
           const next = portionFromMl(drink.servingMl, nextMl)
           if (next != null && next > 0) onPortion(next)
         }} />
-      <span className="note">지금 {displayAmount(drankMl)}mL · 최대 {maxMl}mL</span>
+      <span className="note">지금 {displayAmount(drankMl)}mL · 슬라이더 최대 {maxMl}mL{(drankMl > maxMl || drankMl < 1) && ' · 직접 입력값이 슬라이더 범위 밖입니다'}</span>
     </label>
   )
 }

@@ -23,4 +23,8 @@ assert.deepStrictEqual(profileFromForm({ protein: '', limit: '', bedtime: '', pr
 const day = dailySummary([{ timeMin: 16 * 60, proteinG: 20, caffeineMg: 210, sugarG: 0 }], profile)
 assert.deepStrictEqual([day.proteinRatio, day.caffeineLimitMg, day.overLimit, day.lateCaffeineCount], [0.5, 200, true, 1])
 
+for (const bedtime of ['12:99', '24:00', '23:60', '12:34oops', '1:02']) {
+  assert.ok(profileFromForm({ ...form, bedtime }).error)
+}
+assert.equal(profileFromForm({ ...form, bedtime: '23:59' }).profile.bedtimeMin, 1439)
 console.log('개인 설정 테스트 통과')

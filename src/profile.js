@@ -44,8 +44,8 @@ export function profileFromForm(form) {
   const max = officialLimit(form.pregnant)
   if (protein !== null && !between(protein, 1, 300)) return { error: '단백질 목표는 1~300 사이 숫자로 적어 주세요.' }
   if (limit !== null && !between(limit, 1, max)) return { error: `카페인 상한은 1~${max} 사이 숫자로 적어 주세요. 권고량보다 높일 수는 없어요.` }
-  const time = blank(form.bedtime) ? null : String(form.bedtime).match(/^(\d{2}):(\d{2})/)
-  if (!blank(form.bedtime) && !time) return { error: '취침 시각을 다시 골라 주세요.' }
+  const time = blank(form.bedtime) ? null : String(form.bedtime).match(/^(\d{2}):(\d{2})$/)
+  if (!blank(form.bedtime) && (!time || Number(time[1]) > 23 || Number(time[2]) > 59)) return { error: '취침 시각을 다시 골라 주세요.' }
   return {
     profile: normalizeProfile({
       proteinGoalG: protein,
