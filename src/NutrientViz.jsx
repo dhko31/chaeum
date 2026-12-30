@@ -127,7 +127,7 @@ function TodayTile({ label, kind, value, unit, target, ratio, over }) {
   return (
     <div className={`today-tile ${kind}${over ? ' over' : ''}`}>
       <span className="chip-label">{label}</span>
-      <strong>{displayAmount(value)}{unit}</strong>
+      <strong>{displayAmount(value)}<small>{unit}</small></strong>
       {ratio != null && (
         <div className="today-track" aria-hidden="true">
           <div className={`today-fill ${kind}`} style={{ width: `${Math.min(Math.max(ratio, 0), 1) * 100}%` }} />

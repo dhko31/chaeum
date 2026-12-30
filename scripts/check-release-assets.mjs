@@ -10,6 +10,10 @@ for (const link of links) {
   assert.ok(link.startsWith('./'), `relative path required: ${link}`)
   assert.ok(existsSync(resolve(root, link)), `asset missing: ${link}`)
 }
+assert.ok(index.includes('<title>단카당'))
+for (const asset of ['app-icon.png', 'favicon.png', 'apple-touch-icon.png']) {
+  assert.deepEqual(readFileSync(resolve(root, 'brand', asset)), readFileSync(resolve('public', 'brand', asset)))
+}
 const assets = [
   'worker.min.js', 'worker.min.js.LICENSE.txt', 'tesseract-js.LICENSE.md', 'tesseract-js-core.LICENSE',
   'kor.traineddata', 'eng.traineddata',

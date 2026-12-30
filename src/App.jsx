@@ -282,9 +282,19 @@ export default function App() {
   return (
     <div className="shell">
       <main className="app">
-        <header>
-          <p className="date">{todayText}</p>
-          <h1>오늘 마신 것</h1>
+        <header className="brand-header">
+          <div className="brand-lockup">
+            <img className="brand-icon" src={`${import.meta.env.BASE_URL}brand/app-icon.png`}
+              alt="" width="76" height="76" />
+            <div>
+              <p className="brand-name">단카당</p>
+              <p className="brand-tagline">마시기 전에, 단카당.</p>
+            </div>
+          </div>
+          <div className="home-heading">
+            <h1>오늘 마신 것</h1>
+            <p className="date">{todayText}</p>
+          </div>
         </header>
 
         {warning}
@@ -293,14 +303,12 @@ export default function App() {
         <QualityDisclosure quality={summary.quality} />
 
         <section className="card">
-          <div className="row">
-            <h2>내 음료 원탭 추가</h2>
-            <span className="home-links">
-              <a href="#catalog">제품 찾기</a>
-              <a href="#scan">라벨 스캔</a>
-              <a href="#recap">리캡</a>
-              <a href="#drinks">전체 보기</a>
-            </span>
+          <h2>내 음료 원탭 추가</h2>
+          <div className="home-links">
+            <a href="#catalog">제품 찾기</a>
+            <a href="#scan">라벨 스캔</a>
+            <a href="#recap">리캡</a>
+            <a href="#drinks">전체 보기</a>
           </div>
           {drinks.length === 0 && <p className="note">음료가 없어요. 제품 찾기나 전체 보기에서 추가해 보세요.</p>}
           <div className="drinks">

@@ -25,7 +25,7 @@ const data = new Map([
 globalThis.localStorage = { getItem: (key) => data.get(key) ?? null, setItem: () => { throw new Error('unexpected write during rendering') } }
 globalThis.window = { location: { hash: '#home' } }
 const routes = [
-  ['#home', '오늘 마신 것', '추정·예시', '출처 미확인'],
+  ['#home', '단카당', '마시기 전에, 단카당.', 'brand/app-icon.png', '오늘 마신 것', '추정·예시', '출처 미확인'],
   ['#catalog', '카페 메뉴'],
   ['#drinks', '내 음료', '직접 등록'],
   ['#settings', '설정', '200'],
