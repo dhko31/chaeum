@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react'
-import { compareByVolume, compareDrinkChoices, formatCompareDelta, intakeFromDrink, parsePositiveMl, portionFromMl, remainingIntake, sharedScale } from './chaeum_core.js'
+import { canScaleIntake, compareByVolume, compareDrinkChoices, formatCompareDelta, intakeFromDrink, parsePositiveMl, portionFromMl, remainingIntake, sharedScale } from './chaeum_core.js'
 import { displayAmount, factText, scaleFact } from './nutrientFact.js'
 import { sharedVolumeMaxMl } from './containerViz.js'
 import { limitName } from './profile.js'
-import { CompareBars, ExpectedStack, NutrientChips, ProductDetails } from './NutrientViz.jsx'
+import { CompareBars, ExpectedStack, NutrientChips, ProductDetails, QualityDisclosure } from './NutrientViz.jsx'
 import DrinkVessel from './DrinkVessel.jsx'
 import IntakeSlider from './IntakeSlider.jsx'
 
@@ -57,11 +57,11 @@ function PortionPicker({ drink, portion, onPortion, label, locked }) {
       return
     }
     const next = portionFromMl(drink.servingMl, parsePositiveMl(custom))
-    if (next != null && next > 0) {
+    if (next != null && canScaleIntake(drink, next)) {
       setMlNote('')
       onPortion(next)
     } else {
-      setMlNote('마실 양을 1mL 이상 숫자로 적어 주세요.')
+      setMlNote('0보다 큰 계산 가능한 용량을 적어 주세요.')
     }
   }
 
@@ -181,10 +181,10 @@ export default function CompareScreen({ drinks, entries, profile, onRecord, init
       </section>
 
       {basis === 'volume' && volume == null && (
-        <p className="alert">동일 용량은 1mL 이상 숫자로 적어 주세요. 빈칸은 0mL로 보지 않습니다.</p>
+        <p className="alert">동일 용량은 0보다 큰 계산 가능한 숫자로 적어 주세요. 빈칸은 0mL로 보지 않습니다.</p>
       )}
       {basis === 'volume' && left && right && volume != null && volumeCompare && !volumeCompare.comparable && (
-        <p className="alert">용량이 확인되지 않은 음료는 동일 용량으로 비교하지 않습니다.</p>
+        <p className="alert">용량이 확인되지 않았거나 환산값이 계산 범위를 넘는 음료는 동일 용량으로 비교하지 않습니다.</p>
       )}
 
       {result && (
@@ -228,7 +228,7 @@ export default function CompareScreen({ drinks, entries, profile, onRecord, init
             <p className="note">진한 막대는 지금 기록, 연한 막대는 추가 예상량입니다.</p>
             {(result.leftExpected.proteinMissingCount + result.leftExpected.caffeineMissingCount + result.leftExpected.sugarMissingCount
               + result.rightExpected.proteinMissingCount + result.rightExpected.caffeineMissingCount + result.rightExpected.sugarMissingCount) > 0 && (
-              <p className="limit-mark">미확인·미만 표시가 있어 예상 합계는 확인된 값만 이어서 보여 줍니다.</p>
+              <p className="limit-mark">미확인·미만 표시는 예상 숫자 합계에서 제외합니다.</p>
             )}
             {EXPECTED_ROWS.map((row) => {
               // 같은 성분끼리 붙이고 같은 눈금을 써야 막대 길이로 두 음료를 비교할 수 있다.
@@ -245,16 +245,18 @@ export default function CompareScreen({ drinks, entries, profile, onRecord, init
                 </div>
               )
             })}
+            <QualityDisclosure quality={result.leftExpected.quality} title="첫 번째 음료를 마신 뒤 출처 구성" />
+            <QualityDisclosure quality={result.rightExpected.quality} title="두 번째 음료를 마신 뒤 출처 구성" />
             <p className={result.leftExpected.overLimit ? 'note over-text' : 'note'}>
               {leftTitle}: {leftRemain.caffeineComplete
-                ? `확인된 카페인 합계 기준으로 ${limitName(profile)}까지 ${leftRemain.caffeineRoomMg}mg`
-                : '미확인 카페인이 있어 남은 양을 정확히 계산할 수 없습니다'}
+                ? `기록 수치 기준으로 ${limitName(profile)}까지 ${leftRemain.caffeineRoomMg}mg`
+                : '카페인 정보에 불확실한 값이 있어 남은 양을 확정할 수 없습니다'}
               {leftRemain.proteinToGoalG != null ? ` · 단백질 목표까지 ${leftRemain.proteinToGoalG}g` : ''}
             </p>
             <p className={result.rightExpected.overLimit ? 'note over-text' : 'note'}>
               {rightTitle}: {rightRemain.caffeineComplete
-                ? `확인된 카페인 합계 기준으로 ${limitName(profile)}까지 ${rightRemain.caffeineRoomMg}mg`
-                : '미확인 카페인이 있어 남은 양을 정확히 계산할 수 없습니다'}
+                ? `기록 수치 기준으로 ${limitName(profile)}까지 ${rightRemain.caffeineRoomMg}mg`
+                : '카페인 정보에 불확실한 값이 있어 남은 양을 확정할 수 없습니다'}
               {rightRemain.proteinToGoalG != null ? ` · 단백질 목표까지 ${rightRemain.proteinToGoalG}g` : ''}
             </p>
             {result.leftExpected.proteinMissingCount > result.current.proteinMissingCount && left.nutrientFacts?.proteinG?.kind !== 'lessThan' && (
@@ -296,8 +298,8 @@ export default function CompareScreen({ drinks, entries, profile, onRecord, init
             <p className="note">라벨에 적힌 당류는 총당류입니다. WHO 유리당 권고는 하루 에너지의 10% 미만이며, 50g은 2,000kcal를 가정한 예시입니다. 사람마다 기준이 달라 이 합계와 바로 비교하지 않아요.</p>
             <p className="note">차이와 예상 합계만 보여 줍니다. 어떤 음료를 마실지는 직접 정하면 됩니다.</p>
             <div className="compare-actions">
-              <button type="button" className="primary" onClick={() => onRecord(left, effectiveLeft)}>{leftTitle} 기록하기</button>
-              <button type="button" className="primary" onClick={() => onRecord(right, effectiveRight)}>{rightTitle} 기록하기</button>
+              <button type="button" className="primary" disabled={!canScaleIntake(left, effectiveLeft)} onClick={() => onRecord(left, effectiveLeft)}>{leftTitle} 기록하기</button>
+              <button type="button" className="primary" disabled={!canScaleIntake(right, effectiveRight)} onClick={() => onRecord(right, effectiveRight)}>{rightTitle} 기록하기</button>
               <a className="plain compare-cancel" href="#home">취소하고 홈으로</a>
             </div>
           </section>

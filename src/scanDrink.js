@@ -1,4 +1,4 @@
-import { convertFact, exactFact, lessThanFact, missingFact, notDetectedFact, numericFromFact } from './nutrientFact.js'
+import { convertFact, exactFact, lessThanFact, missingFact, notDetectedFact, numericFromFact, validNutrientNumber } from './nutrientFact.js'
 import { normalizeDrink } from './drinkModel.js'
 import { dateKey } from './chaeum_storage.js'
 
@@ -61,12 +61,12 @@ function factFromField(field, unit, basisMl) {
   if (field.kind === 'lessThan') {
     if (String(field.lessThan ?? '').trim() === '') return missingFact(unit, basisMl)
     const lessThan = Number(field.lessThan)
-    if (!Number.isFinite(lessThan) || lessThan < 0) return missingFact(unit, basisMl)
+    if (!validNutrientNumber(lessThan) || lessThan <= 0) return missingFact(unit, basisMl)
     return lessThanFact(lessThan, unit, basisMl)
   }
   if (String(field.value).trim() === '') return missingFact(unit, basisMl)
   const value = Number(field.value)
-  if (!Number.isFinite(value) || value < 0) return missingFact(unit, basisMl)
+  if (!validNutrientNumber(value)) return missingFact(unit, basisMl)
   return exactFact(value, unit, basisMl)
 }
 

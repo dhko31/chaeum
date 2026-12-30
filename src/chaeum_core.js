@@ -1,6 +1,9 @@
 // 채움(가제) 핵심 계산 로직
 // 화면과 분리된 순수 함수 모음: 어떤 프레임워크(React, React Native, 웹)에서도 그대로 가져다 쓸 수 있다.
 
+import { scaleFact, validNutrientNumber } from './nutrientFact.js';
+import { incompleteQuality, nutrientQuality, summarizeQuality } from './dataQuality.js';
+
 // 1) 상수: 근거가 있는 기준값만 둔다.
 const CAFFEINE_LIMIT_MG = { adult: 400, pregnant: 300 }; // 식약처 최대 일일섭취권고량
 const CUTOFF_HOURS_BEFORE_BED = 9;                       // 커피 1잔 기준 취침 8.8시간 전 → 9시간으로 반올림
@@ -41,15 +44,16 @@ function isLateCaffeine(intakeMin, bedtimeMin) {
 
 // 값이 없으면 미입력, 0이면 실제 0으로 둔다.
 function knownNutrient(value) {
-  return value != null && Number.isFinite(Number(value));
+  return validNutrientNumber(value);
 }
 
 function positiveFinite(value) {
-  return Number.isFinite(value) && value > 0;
+  return validNutrientNumber(value) && value > 0;
 }
 
 function parsePositiveMl(text) {
-  if (text == null || String(text).trim() === '') return null;
+  if (typeof text !== 'string' && typeof text !== 'number') return null;
+  if (typeof text === 'string' && !/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(text.trim())) return null;
   const value = Number(text);
   return positiveFinite(value) ? value : null;
 }
@@ -57,12 +61,14 @@ function parsePositiveMl(text) {
 // 미입력은 비율을 곱해도 미입력으로 남긴다.
 function scaleNutrient(value, portion) {
   if (!knownNutrient(value) || !positiveFinite(portion)) return null;
-  return Number(value) * portion;
+  const scaled = value * portion;
+  return knownNutrient(scaled) ? scaled : null;
 }
 
 function portionFromMl(servingMl, drankMl) {
   if (!positiveFinite(servingMl) || !positiveFinite(drankMl)) return null;
-  return drankMl / servingMl;
+  const portion = drankMl / servingMl;
+  return positiveFinite(portion) ? portion : null;
 }
 
 // 한 잔 기준 함량을 실제 섭취량으로 바꾼다. 이후 비교·미리보기가 이 결과만 읽는다.
@@ -72,16 +78,34 @@ function intakeFromDrink(drink, portion = 1) {
     name: drink.name,
     category: drink.category || 'other',
     portion: validPortion ? portion : null,
-    servingMl: knownNutrient(drink.servingMl) ? drink.servingMl : null,
-    drankMl: validPortion && knownNutrient(drink.servingMl) ? drink.servingMl * portion : null,
+    servingMl: positiveFinite(drink.servingMl) ? drink.servingMl : null,
+    drankMl: validPortion && positiveFinite(drink.servingMl) && positiveFinite(drink.servingMl * portion) ? drink.servingMl * portion : null,
     proteinG: validPortion ? scaleNutrient(drink.proteinG, portion) : null,
     caffeineMg: validPortion ? scaleNutrient(drink.caffeineMg, portion) : null,
     sugarG: !validPortion || drink.sugarG == null ? null : scaleNutrient(drink.sugarG, portion),
   };
 }
 
+// 입력량 자체가 유한하더라도 환산 결과가 JS 안전 숫자 범위를 넘으면 기록하지 않는다.
+function canScaleIntake(drink, portion) {
+  if (!positiveFinite(portion)) return false;
+  if (positiveFinite(drink.servingMl) && !positiveFinite(drink.servingMl * portion)) return false;
+  for (const key of ['proteinG', 'caffeineMg', 'sugarG']) {
+    if (knownNutrient(drink[key]) && !knownNutrient(drink[key] * portion)) return false;
+    const fact = drink.nutrientFacts?.[key];
+    if (fact?.kind === 'lessThan' && !positiveFinite(fact.lessThan * portion)) return false;
+  }
+  return true;
+}
+
 function previewDailySummary(entries, drink, portion, profile, timeMin = 0) {
-  return dailySummary([...entries, { ...intakeFromDrink(drink, portion), timeMin }], profile);
+  const facts = drink.nutrientFacts
+    ? Object.fromEntries(Object.entries(drink.nutrientFacts).map(([key, fact]) => [key, scaleFact(fact, portion)]))
+    : null;
+  return dailySummary([...entries, {
+    ...intakeFromDrink(drink, portion), nutrientFacts: facts, nutrientSources: drink.nutrientSources,
+    source: drink.source, sample: drink.sample, timeMin
+  }], profile);
 }
 
 function nutrientDelta(left, right, leftFact, rightFact) {
@@ -135,7 +159,7 @@ function compareByVolume(left, right, volumeMl) {
   }
   const leftPortion = portionFromMl(left.servingMl, volumeMl);
   const rightPortion = portionFromMl(right.servingMl, volumeMl);
-  if (leftPortion == null || rightPortion == null) {
+  if (leftPortion == null || rightPortion == null || !canScaleIntake(left, leftPortion) || !canScaleIntake(right, rightPortion)) {
     return { comparable: false, leftPortion: null, rightPortion: null, nutrients: null };
   }
   return {
@@ -147,9 +171,9 @@ function compareByVolume(left, right, volumeMl) {
 }
 
 function remainingIntake(summary, profile) {
-  const proteinComplete = (summary.proteinMissingCount ?? 0) === 0;
-  const caffeineComplete = (summary.caffeineMissingCount ?? 0) === 0;
-  const sugarComplete = (summary.sugarMissingCount ?? 0) === 0;
+  const proteinComplete = (summary.proteinMissingCount ?? 0) === 0 && !incompleteQuality(summary.quality?.proteinG);
+  const caffeineComplete = (summary.caffeineMissingCount ?? 0) === 0 && !incompleteQuality(summary.quality?.caffeineMg);
+  const sugarComplete = (summary.sugarMissingCount ?? 0) === 0 && !incompleteQuality(summary.quality?.sugarG);
   return {
     proteinToGoalG: profile.proteinGoalG && proteinComplete
       ? round1(Math.max(profile.proteinGoalG - summary.proteinG, 0))
@@ -170,14 +194,14 @@ function dailySummary(entries, profile) {
   let protein = 0, caffeine = 0, late = 0, sugar = 0, sugarMissing = 0;
   let proteinMissing = 0, caffeineMissing = 0;
   for (const e of entries) {
-    if (e.proteinG == null) proteinMissing++;
-    else protein += e.proteinG || 0;
-    if (e.caffeineMg == null) caffeineMissing++;
-    else caffeine += e.caffeineMg || 0;
+    if (['missing', 'lessThan'].includes(nutrientQuality(e, 'proteinG'))) proteinMissing++;
+    else if (nutrientQuality(e, 'proteinG') !== 'notDetected') protein += e.proteinG;
+    if (['missing', 'lessThan'].includes(nutrientQuality(e, 'caffeineMg'))) caffeineMissing++;
+    else if (nutrientQuality(e, 'caffeineMg') !== 'notDetected') caffeine += e.caffeineMg;
     // 당류를 적지 않은 음료는 0g으로 치지 않고 몇 잔인지 따로 센다.
-    if (e.sugarG == null) sugarMissing++;
-    else sugar += e.sugarG;
-    if ((e.caffeineMg || 0) > 0 && profile.timeAlerts && profile.bedtimeMin != null && isLateCaffeine(e.timeMin, profile.bedtimeMin)) late++;
+    if (['missing', 'lessThan'].includes(nutrientQuality(e, 'sugarG'))) sugarMissing++;
+    else if (nutrientQuality(e, 'sugarG') !== 'notDetected') sugar += e.sugarG;
+    if (knownNutrient(e?.caffeineMg) && e.caffeineMg > 0 && profile.timeAlerts && profile.bedtimeMin != null && Number.isInteger(e.timeMin) && e.timeMin >= 0 && e.timeMin < 1440 && isLateCaffeine(e.timeMin, profile.bedtimeMin)) late++;
   }
   return {
     proteinG: round1(protein),
@@ -193,7 +217,8 @@ function dailySummary(entries, profile) {
     sugarOver: sugar > SUGAR_LIMIT_G,
     sugarMissingCount: sugarMissing,
     proteinMissingCount: proteinMissing,
-    caffeineMissingCount: caffeineMissing
+    caffeineMissingCount: caffeineMissing,
+    quality: summarizeQuality(entries)
   };
 }
 
@@ -215,7 +240,7 @@ export {
   DRINK_CATEGORIES, RELIABILITY_LEVELS,
   proteinPer100ml, proteinConsumed, pricePerProteinGram,
   cutoffMinutes, isLateCaffeine, dailySummary, fmtTime,
-  knownNutrient, scaleNutrient, portionFromMl, parsePositiveMl, intakeFromDrink,
+  knownNutrient, scaleNutrient, portionFromMl, parsePositiveMl, intakeFromDrink, canScaleIntake,
   previewDailySummary, compareDrinkNutrients, compareDrinkChoices, compareByVolume, remainingIntake,
   formatCompareDelta, sharedScale
 };

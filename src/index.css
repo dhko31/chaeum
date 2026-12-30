@@ -281,3 +281,11 @@ form .check-row { flex-direction: row; align-items: center; gap: 10px; min-heigh
 @media (min-width: 768px) {
   .app, .tabbar, .sheet { max-width: 480px; }
 }
+
+/* 기록 출처는 수치와 별도로 확인한다. */
+.quality-disclosure { margin: 10px 0; min-width: 0; }
+.quality-disclosure .limit-mark { margin: 6px 0; }
+.quality-nutrient { margin: 8px 0; }
+.quality-groups { list-style: none; padding: 0; margin: 4px 0; }
+.quality-groups li { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 10px; font-size: .85rem; }
+.quality-groups li strong { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
