@@ -284,9 +284,11 @@ export default function App() {
       <main className="app">
         <header className="brand-header">
           <div className="brand-lockup">
-            <img className="brand-icon" src={`${import.meta.env.BASE_URL}brand/app-icon.png`}
-              alt="" width="76" height="76" />
-            <div>
+            <div className="brand-art">
+              <img className="brand-bottles" src={`${import.meta.env.BASE_URL}brand/app-icon.png`}
+                alt="" width="512" height="512" />
+            </div>
+            <div className="brand-copy">
               <p className="brand-name">단카당</p>
               <p className="brand-tagline">마시기 전에, 단카당.</p>
             </div>

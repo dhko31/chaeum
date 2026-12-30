@@ -355,12 +355,57 @@ form .check-row { flex-direction: row; align-items: center; gap: 10px; min-heigh
   overflow-wrap: anywhere;
 }
 
-/* 지연 없는 브랜드 시작 화면: 이미지보다 기록과 미리보기가 먼저다. */
-.brand-header { display: grid; gap: 16px; }
-.brand-lockup { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.brand-icon { width: 76px; height: 76px; flex: none; object-fit: contain; border-radius: 19px; border: 1px solid var(--line); box-shadow: var(--shadow); }
-.brand-name { color: var(--accent); font-size: 28px; font-weight: 800; letter-spacing: -0.055em; line-height: 1.1; }
-.brand-tagline { color: var(--text-soft); font-size: 12px; line-height: 1.5; margin-top: 5px; }
+/* 홈 상단의 가로형 브랜드 배너: 정사각형 아이콘을 확대하지 않고 병 이미지 영역만 보여 준다. */
+.brand-header { display: grid; gap: 14px; }
+.brand-lockup {
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  padding: 8px 12px;
+  border: 1px solid #e3dac7;
+  border-radius: 20px;
+  background: #f8f3e7;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+.brand-art {
+  min-width: 0;
+  aspect-ratio: 1.51;
+  position: relative;
+  overflow: hidden;
+}
+.brand-bottles {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: 1.51;
+  object-fit: cover;
+  object-position: center;
+  mask-image:
+    linear-gradient(to right, transparent, #000 7%, #000 93%, transparent),
+    linear-gradient(to bottom, transparent, #000 8%, #000 96%, transparent);
+  mask-composite: intersect;
+}
+.brand-copy { min-width: 0; text-align: center; padding-right: 2px; }
+.brand-name {
+  color: var(--accent);
+  font-size: clamp(29px, 8.8vw, 41px);
+  font-weight: 800;
+  letter-spacing: -0.06em;
+  line-height: 1.1;
+}
+.brand-tagline {
+  color: var(--text-soft);
+  font-size: 12px;
+  line-height: 1.5;
+  margin-top: 7px;
+  text-wrap: balance;
+}
 .home-heading { display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between; gap: 6px; padding: 0 2px; }
 .home-heading h1 { font-size: 21px; letter-spacing: -0.035em; }
 .home-heading .date { font-size: 12px; }
@@ -378,8 +423,9 @@ form .check-row { flex-direction: row; align-items: center; gap: 10px; min-heigh
 .today-tile .chip-label { color: var(--text-soft); }
 @media (max-width: 360px) {
   .home-links { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .brand-icon { width: 64px; height: 64px; border-radius: 16px; }
-  .brand-name { font-size: 25px; }
+  .brand-lockup { padding: 8px; gap: 5px; border-radius: 16px; }
+  .brand-name { font-size: 29px; }
+  .brand-tagline { font-size: 11px; }
   .home-heading h1 { font-size: 19px; }
   .today-tile { padding: 10px 7px; }
 }
