@@ -98,7 +98,7 @@ export default function DrinkScreen({ drinks, onSave, onDelete }) {
       <form className="card" onSubmit={submit} noValidate>
         <h2>{editingId ? '음료 고치기' : '새 음료 추가'}</h2>
         <label>이름
-          <input value={form.name} onChange={set('name')} maxLength={20} placeholder="예: 내가 마시는 단백질 음료" />
+          <input value={form.name} onChange={set('name')} maxLength={60} placeholder="예: 내가 마시는 단백질 음료" />
         </label>
         <fieldset>
           <legend>라벨의 영양정보는 무엇 기준인가요?</legend>
@@ -135,7 +135,7 @@ export default function DrinkScreen({ drinks, onSave, onDelete }) {
         <ul className="list">
           {drinks.map((d) => (
             <li key={d.id}>
-              <span className="what">{d.name}{d.sample && ' (예시)'}{d.brand && !d.sample ? ` · ${d.brand}` : ''}{d.version ? ` · ${d.version}` : ''}<small>{amountText(d)}</small><small>{sourceText(d.source)}</small></span>
+              <span className="what">{d.name}{d.sample && ' (예시)'}{d.brand && !d.sample && !d.name.includes(d.brand) ? ` · ${d.brand}` : ''}{d.version && !d.name.includes(d.version) ? ` · ${d.version}` : ''}<small>{amountText(d)}</small><small>{sourceText(d.source)}</small></span>
               <button type="button" aria-label={`${d.name} 고치기`} onClick={() => startEdit(d)}>고치기</button>
               <button type="button" aria-label={`${d.name} 지우기`} onClick={() => remove(d)}>지우기</button>
             </li>

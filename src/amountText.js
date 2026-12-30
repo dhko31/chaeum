@@ -15,6 +15,16 @@ export function amountText(d) {
   ].join(' · ')
 }
 
+// 기록 한 줄에서 크게 보여 줄 성분. 커피·차·에너지음료는 카페인을, 나머지는 단백질을 먼저 본다.
+const CAFFEINE_FIRST = ['coffee', 'tea', 'energy']
+export function entryHighlight(entry) {
+  const protein = entry.proteinG > 0 && { text: `단백질 +${displayAmount(entry.proteinG)}g`, className: 'protein-text' }
+  const caffeine = entry.caffeineMg > 0 && { text: `카페인 +${displayAmount(entry.caffeineMg)}mg`, className: 'caffeine-text' }
+  const first = CAFFEINE_FIRST.includes(entry.category) ? caffeine || protein : protein || caffeine
+  if (first) return first
+  return { text: entry.sugarG == null ? '당류 미입력' : `당류 ${displayAmount(entry.sugarG)}g`, className: 'sugar-text' }
+}
+
 export function intakeAmountText(drink, portion = 1) {
   if (!drink?.nutrientFacts) {
     return amountText({

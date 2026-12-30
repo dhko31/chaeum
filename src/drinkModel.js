@@ -65,12 +65,22 @@ function normalizeNutrientSources(drink, source) {
   return next
 }
 
+// 카페 메뉴는 브랜드가 달라도 이름이 같아 '브랜드 메뉴 · 온도·크기'로 부른다.
+// 이름이 '메뉴 · 버전' 꼴 그대로일 때만 붙이고, 사용자가 바꾼 이름은 건드리지 않는다.
+export function brandedName(item) {
+  const { name, brand, version } = item
+  if (!brand || !version || typeof name !== 'string') return name
+  if (!name.endsWith(` · ${version}`) || name.startsWith(brand)) return name
+  return `${brand} ${name}`
+}
+
 // 예전 저장 데이터에도 분류·용량·출처 칸을 채워 이후 비교에 쓸 수 있게 한다.
 export function normalizeDrink(drink) {
   const category = DRINK_CATEGORIES.includes(drink.category) ? drink.category : 'other'
   const source = defaultSource(drink)
   const normalized = {
     ...drink,
+    name: brandedName(drink),
     category,
     servingMl: drink.servingMl ?? null,
     proteinG: drink.proteinG ?? null,

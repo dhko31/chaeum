@@ -1,4 +1,4 @@
-import { dateKey } from './chaeum_storage.js'
+import { dateKey } from './dateKey.js'
 
 const NUTRIENTS = [
   { key: 'proteinG', fact: 'proteinG', unit: 'g', label: '단백질' },

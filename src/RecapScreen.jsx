@@ -1,9 +1,9 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { dateKey } from './chaeum_storage.js'
 import { displayAmount } from './nutrientFact.js'
 import { amountText } from './amountText.js'
-import DrinkVessel from './DrinkVessel.jsx'
-import { vesselSource } from './containerViz.js'
+import EntryRow from './EntryRow.jsx'
+import { clockText } from './entryTime.js'
 import { buildRecap, recapDay } from './recap.js'
 
 const NUTRIENT_OPTIONS = [
@@ -11,12 +11,6 @@ const NUTRIENT_OPTIONS = [
   { id: 'caffeineMg', label: '카페인', unit: 'mg', missing: 'caffeineMissing' },
   { id: 'sugarG', label: '총당류', unit: 'g', missing: 'sugarMissing' },
 ]
-
-function clockText(min) {
-  const h = Math.floor((min || 0) / 60)
-  const m = (min || 0) % 60
-  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`
-}
 
 function dayLabel(date) {
   return parseDateLabel(date)
@@ -34,8 +28,11 @@ function nutrientText(value, unit) {
 function DayChart({ days, nutrient }) {
   const recordedValues = days.filter((day) => day.recorded && day[nutrient.id] != null).map((day) => day[nutrient.id])
   const max = Math.max(...recordedValues, 1)
+  const chart = useRef(null)
+  // 30일은 가로로 넘치므로 가장 최근 날짜가 먼저 보이게 오른쪽 끝에서 시작한다.
+  useEffect(() => { if (chart.current) chart.current.scrollLeft = chart.current.scrollWidth }, [days.length])
   return (
-    <div className="recap-chart" role="img" aria-label={`${nutrient.label} 날짜별 기록`}>
+    <div ref={chart} className={days.length <= 7 ? 'recap-chart week' : 'recap-chart'} role="img" aria-label={`${nutrient.label} 날짜별 기록`}>
       {days.map((day) => {
         const value = day.recorded ? day[nutrient.id] : null
         const height = value == null ? 0 : Math.max((value / max) * 100, value > 0 ? 6 : 0)
@@ -53,7 +50,7 @@ function DayChart({ days, nutrient }) {
   )
 }
 
-export default function RecapScreen({ entries }) {
+export default function RecapScreen({ entries, onWhen, onRemove }) {
   const today = dateKey()
   const [days, setDays] = useState(7)
   const [nutrientId, setNutrientId] = useState('proteinG')
@@ -120,10 +117,7 @@ export default function RecapScreen({ entries }) {
             </p>
             <ul className="timeline">
               {selected.entries.map((entry) => (
-                <li key={entry.id}>
-                  <DrinkVessel drink={vesselSource(null, entry)} drankMl={entry.drankMl} portion={entry.portion} size="sm" />
-                  <span className="when">{clockText(entry.timeMin)} {entry.name}<small>{amountText(entry)}</small></span>
-                </li>
+                <EntryRow key={entry.id} entry={entry} onWhen={onWhen} onRemove={onRemove} />
               ))}
             </ul>
           </>

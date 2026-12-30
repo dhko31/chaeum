@@ -107,6 +107,17 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px soli
 .drink-vessel.cup .vessel-liquid-pattern { color: #5b21b6; }
 .when, .what { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
 .when small, .what small { font-size: 12px; color: #5b625c; }
+/* 기록 한 줄: 위에는 내용, 아래에는 시각 고치기·삭제 */
+.timeline li.entry { flex-direction: column; align-items: stretch; gap: 0; padding-bottom: 4px; border-bottom: 1px solid #eef1ed; }
+.timeline li.entry:last-child { border-bottom: 0; }
+.entry-main { display: flex; align-items: center; gap: 8px; }
+.entry-highlight { flex: none; font-weight: 700; }
+.entry-actions { display: flex; justify-content: flex-end; gap: 12px; }
+.entry-when { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 8px 0 12px; }
+.entry-when label { min-width: 0; }
+.entry-when input { min-width: 0; }
+.entry-when .primary, .entry-when .alert { grid-column: 1 / -1; }
+.timeline .entry-when .primary { min-height: 46px; background: #1e6b52; color: #fff; font-size: 15px; }
 .timeline button, .list button { min-width: 44px; min-height: 44px; border: 0; background: none; font-size: 13px; color: #5b625c; }
 
 .alert { font-size: 13px; line-height: 1.5; background: #fff4e5; border-radius: 10px; padding: 10px 12px; }
@@ -225,6 +236,7 @@ fieldset input { width: 18px; height: 18px; accent-color: #1e6b52; }
 .scan-review-card { display: flex; flex-direction: column; gap: 8px; padding: 10px 0; border-top: 1px solid #e3e7e2; }
 .recap-chart { display: flex; gap: 6px; overflow-x: auto; align-items: flex-end; min-height: 168px; padding-bottom: 4px; }
 .recap-bar { flex: 0 0 42px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.recap-chart.week .recap-bar { flex: 1 1 0; min-width: 0; }
 .recap-bar-value, .recap-bar-date { font-size: 10px; color: #5b625c; text-align: center; line-height: 1.2; }
 .recap-bar-track { width: 16px; height: 88px; background: #eef1ed; border-radius: 8px; display: flex; align-items: flex-end; overflow: hidden; }
 .recap-bar.empty .recap-bar-track { background: repeating-linear-gradient(-45deg, #eef1ed, #eef1ed 4px, #e3e7e2 4px, #e3e7e2 8px); }

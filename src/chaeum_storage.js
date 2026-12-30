@@ -1,5 +1,5 @@
 // 저장 담당: 이 브라우저 안(localStorage)에만 저장한다. 서버로 보내지 않는다.
-import { normalizeDrinks } from './drinkModel.js'
+import { brandedName, normalizeDrinks } from './drinkModel.js'
 import { normalizeProfile } from './profile.js'
 
 export const ENTRIES_KEY = 'chaeum.entries.v1' // 마신 기록
@@ -16,11 +16,7 @@ const SAMPLE_DRINKS = [
   { id: 'energy', name: '에너지음료', category: 'energy', servingMl: 250, proteinG: 0, sugarG: 27, caffeineMg: 80, sample: true, source: SAMPLE_SOURCE },
 ]
 
-// 날짜 이름표: 내 컴퓨터 시각 기준 '2026-12-27' 형식
-export function dateKey(d = new Date()) {
-  const p = (n) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
-}
+export { dateKey } from './dateKey.js'
 
 // 목록 읽기: 저장된 것이 없거나 깨져 있으면 fallback을 쓴다.
 function readList(key, fallback) {
@@ -32,7 +28,8 @@ function readList(key, fallback) {
   }
 }
 
-export const loadEntries = () => readList(ENTRIES_KEY, [])
+// 예전 카페 기록에는 브랜드가 이름에 없어 읽을 때 붙인다.
+export const loadEntries = () => readList(ENTRIES_KEY, []).map((entry) => ({ ...entry, name: brandedName(entry) }))
 export const loadDrinks = () => normalizeDrinks(readList(DRINKS_KEY, SAMPLE_DRINKS))
 
 export function loadProfile() {

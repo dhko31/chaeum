@@ -371,6 +371,21 @@ export const CAFE_FIELDS = [
 
 export const CATALOG_RESEARCH = [
   {
+    brand: '남양유업',
+    item: '테이크핏 맥스 당류·카페인',
+    reason: '공식 제품 페이지에 용량과 단백질만 있어 나머지는 미확인으로 두었다.',
+  },
+  {
+    brand: '남양유업',
+    item: '테이크핏 몬스터',
+    reason: '2025년 공식 보도자료는 단백질 43g이지만 2026년 기사에는 다른 함량이 나와, 최신 공식 수치를 확인할 때까지 등록하지 않았다.',
+  },
+  {
+    brand: '빙그레',
+    item: '더:단백 드링크',
+    reason: '공식 제품 페이지에서 단백질과 당류 수치를 확인하지 못해 등록하지 않았다.',
+  },
+  {
     brand: '스타벅스',
     item: 'Grande·Venti 등 Tall 이외 사이즈',
     reason: '이번 등록은 공식 메뉴 페이지에서 확인한 Tall 기준만 넣었다.',

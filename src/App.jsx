@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { dailySummary, cutoffMinutes, fmtTime, intakeFromDrink, previewDailySummary } from './chaeum_core.js'
 import { DRINKS_KEY, ENTRIES_KEY, PROFILE_KEY, dateKey, loadDrinks, loadEntries, loadProfile, saveList } from './chaeum_storage.js'
-import { amountText } from './amountText.js'
 import { applyDrinkEdit } from './drinkModel.js'
 import { scaleFact } from './nutrientFact.js'
 import DrinkScreen from './DrinkScreen.jsx'
@@ -13,9 +12,8 @@ import RecapScreen from './RecapScreen.jsx'
 import SettingsScreen from './SettingsScreen.jsx'
 import { limitName, limitNote } from './profile.js'
 import { CaffeineGauge, NutrientChips, ProteinGauge, SugarTotal, TodaySummary } from './NutrientViz.jsx'
-import { displayAmount } from './nutrientFact.js'
-import DrinkVessel from './DrinkVessel.jsx'
-import { vesselSource } from './containerViz.js'
+import EntryRow from './EntryRow.jsx'
+import { clockText, sortByTime } from './entryTime.js'
 
 const NAV = [
   { id: 'home', label: '홈', href: '#home' },
@@ -23,19 +21,6 @@ const NAV = [
   { id: 'compare', label: '비교', href: '#compare' },
   { id: 'settings', label: '설정', href: '#settings' },
 ]
-
-function clockText(min) {
-  const h = Math.floor(min / 60)
-  const m = min % 60
-  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`
-}
-
-function timelineAmount(entry) {
-  if (entry.proteinG) return `단백질 +${displayAmount(entry.proteinG)}g`
-  if (entry.caffeineMg) return `카페인 +${displayAmount(entry.caffeineMg)}mg`
-  if (entry.sugarG == null) return '당류 미입력'
-  return `당류 ${displayAmount(entry.sugarG)}g`
-}
 
 function exclusionCounts(entries, key) {
   let missing = 0
@@ -61,6 +46,7 @@ export default function App() {
   const [previewDrink, setPreviewDrink] = useState(null)
   const [portion, setPortion] = useState(1)
   const [compareFocusId, setCompareFocusId] = useState(null)
+  const [moved, setMoved] = useState(null)
 
   // 화면에는 오늘 기록만 보여준다. 지난 기록은 지우지 않고 남겨 두어 나중에 주간 리포트에 쓴다.
   const entries = allEntries.filter((e) => e.date === today)
@@ -83,7 +69,7 @@ export default function App() {
     const syncTabs = () => { setAllEntries(loadEntries()); setDrinks(loadDrinks()); setProfile(loadProfile()) }
     window.addEventListener('storage', syncTabs)
     // 화면 이동: 주소가 바뀌면 화면을 바꾸고 맨 위로 올린다. 브라우저 뒤로 가기도 된다.
-    const changeScreen = () => { setHash(window.location.hash); window.scrollTo({ top: 0 }) }
+    const changeScreen = () => { setHash(window.location.hash); setMoved(null); window.scrollTo({ top: 0 }) }
     window.addEventListener('hashchange', changeScreen)
     return () => {
       clearInterval(timer)
@@ -132,6 +118,7 @@ export default function App() {
     const now = new Date()
     const consumed = intakeFromDrink(drink, amount)
     setToday(dateKey(now))
+    setMoved(null)
     update([...allEntries, {
       id: crypto.randomUUID(),
       date: dateKey(now),
@@ -178,7 +165,20 @@ export default function App() {
     closePreview()
   }
 
+  // 마신 날짜와 시각만 바꾼다. 다른 날로 옮기면 오늘 목록에서 빠지므로 어디로 갔는지 알린다.
+  function moveEntry(id, when) {
+    const target = allEntries.find((e) => e.id === id)
+    update(allEntries.map((e) => (e.id === id ? { ...e, ...when } : e)))
+    if (target) {
+      const [, month, day] = when.date.split('-').map(Number)
+      setMoved(when.date === today
+        ? `'${target.name}'을(를) ${clockText(when.timeMin)}에 마신 것으로 고쳤어요.`
+        : `'${target.name}'을(를) ${month}월 ${day}일 기록으로 옮겼어요. 리캡에서 볼 수 있어요.`)
+    }
+  }
+
   function removeEntry(id) {
+    setMoved(null)
     update(allEntries.filter((e) => e.id !== id))
   }
 
@@ -238,7 +238,7 @@ export default function App() {
     return (
       <>
         {warning}
-        <RecapScreen entries={allEntries} />
+        <RecapScreen entries={allEntries} onWhen={moveEntry} onRemove={removeEntry} />
       </>
     )
   }
@@ -327,19 +327,11 @@ export default function App() {
 
         <section className="card">
           <h2>타임라인</h2>
+          {moved && <p className="alert ok" role="status">{moved}</p>}
+          {entries.length > 0 && <p className="note">아까 마신 음료라면 '시각 고치기'로 마신 때를 바꾸세요.</p>}
           {entries.length === 0 && <p className="note">아직 기록이 없어요. 위에서 음료를 눌러보세요.</p>}
           <ul className="timeline">
-            {entries.map((e) => {
-              const vessel = vesselSource(null, e)
-              return (
-                <li key={e.id}>
-                  <DrinkVessel drink={vessel} drankMl={e.drankMl} portion={e.portion} size="sm" />
-                  <span className="when">{clockText(e.timeMin)} {e.name}<small>{amountText(e)}</small></span>
-                  <span className={e.proteinG ? 'protein-text' : e.caffeineMg ? 'caffeine-text' : 'sugar-text'}>{timelineAmount(e)}</span>
-                  <button type="button" aria-label={`${e.name} 기록 삭제`} onClick={() => removeEntry(e.id)}>삭제</button>
-                </li>
-              )
-            })}
+            {sortByTime(entries).map((e) => <EntryRow key={e.id} entry={e} onWhen={moveEntry} onRemove={removeEntry} />)}
           </ul>
           {profile.bedtimeMin != null && summary.lateCaffeineCount > 0 && (
             <p className="alert" role="status">
