@@ -229,11 +229,17 @@ fieldset input { width: 18px; height: 18px; accent-color: var(--protein); }
 .compare-side { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .compare-side h2 { font-size: 13px; color: var(--muted); }
 .compare-side .drink-vessel.sm figcaption { max-width: 100%; text-align: center; }
+.compare-legend { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.compare-legend p { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 8px; align-items: baseline; }
+.compare-legend span, .compare-legend small { color: var(--muted); font-size: 12px; }
+.catalog-more { width: 100%; min-height: 48px; font-weight: 700; }
+.catalog-research summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-size: 14px; font-weight: 700; }
 .compare-actions { display: flex; flex-direction: column; gap: 8px; }
 .compare-cancel { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; }
 
 .pair-bars, .pair-text { display: flex; flex-direction: column; gap: 6px; }
-.pair-row { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 2fr) auto; gap: 6px; align-items: center; font-size: 12px; }
+.pair-row { display: grid; grid-template-columns: 44px minmax(0, 1fr) 52px; gap: 6px; align-items: center; font-size: 12px; }
+.pair-row strong { text-align: right; white-space: nowrap; }
 .pair-row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pair-track, .stack-track { height: 12px; border-radius: 6px; background: var(--neutral); overflow: hidden; display: flex; }
 .pair-fill, .stack-now, .stack-add { height: 100%; }
@@ -314,7 +320,6 @@ form .check-row { flex-direction: row; align-items: center; gap: 10px; min-heigh
   .app { padding-left: 12px; padding-right: 12px; }
   .card { padding: 12px; }
   .drinks { grid-template-columns: 1fr; }
-  .pair-row { grid-template-columns: 1fr; }
   .chip { padding: 4px; }
   .chip strong { font-size: 11px; }
   .sugar-amount { font-size: 28px; }

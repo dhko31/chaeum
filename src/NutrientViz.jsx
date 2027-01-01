@@ -2,7 +2,7 @@ import { sharedScale } from './chaeum_core.js'
 import { displayAmount, factText, scaleFact } from './nutrientFact.js'
 import { conversionNotes, labeledAmountText } from './amountText.js'
 import { nutrientSourceText, sourceText } from './reliability.js'
-import { hasProvisionalQuality, QUALITY_LABELS, QUALITY_NUTRIENTS } from './dataQuality.js'
+import { qualityNotice, QUALITY_LABELS, QUALITY_NUTRIENTS } from './dataQuality.js'
 
 const NUTRIENTS = [
   { key: 'proteinG', label: '단백질', unit: 'g', kind: 'protein' },
@@ -155,13 +155,10 @@ export function TodaySummary({ summary, profile }) {
 export function QualityDisclosure({ quality, title = '영양성분별 출처 구성' }) {
   if (!quality || !QUALITY_NUTRIENTS.some(({ key }) =>
     Object.values(quality[key] || {}).some((group) => group.count > 0))) return null
-  const provisional = hasProvisionalQuality(quality)
-  const flags = ['estimated', 'unverified', 'notDetected', 'lessThan', 'missing']
-    .filter((kind) => QUALITY_NUTRIENTS.some(({ key }) => quality[key][kind].count > 0))
-    .map((kind) => QUALITY_LABELS[kind])
+  const notice = qualityNotice(quality)
   return (
     <div className="quality-disclosure">
-      {provisional && <p className="limit-mark">{flags.join(" · ")} 있음. 추정·출처 미확인 수치는 합계에 포함하고, 불검출·미만·미입력은 정확한 0으로 보지 않아요.</p>}
+      {notice && <p className="note quality-note">{notice}</p>}
       <details className="details-fold">
         <summary>{title}</summary>
         <div className="details-body">

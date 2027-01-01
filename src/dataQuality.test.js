@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { dailySummary, previewDailySummary, remainingIntake, compareDrinkChoices } from './chaeum_core.js'
 import { buildRecap } from './recap.js'
-import { nutrientQuality, summarizeQuality } from './dataQuality.js'
+import { nutrientQuality, qualityNotice, summarizeQuality } from './dataQuality.js'
 
 const date = '2026-12-30'
 const official = { name: '공식', date, proteinG: 9, caffeineMg: 100, sugarG: 2, source: { reliability: 'official' } }
@@ -38,4 +38,8 @@ assert.equal(choices.leftExpected.quality.caffeineMg.estimated.count, 1)
 assert.equal(choices.rightExpected.quality.caffeineMg.user.count, 1)
 assert.deepEqual(buildRecap(mixed, { today: date }).totals.quality, summarizeQuality(mixed))
 assert.equal(JSON.stringify(mixed), before)
+assert.equal(qualityNotice(summarizeQuality([official, manual])), '')
+assert.equal(qualityNotice(summarizeQuality([])), '')
+assert.equal(qualityNotice(summarizeQuality([example])), '예시·추정 값이 포함된 합계예요.')
+assert.ok(qualityNotice(summarizeQuality([nondetect])).includes('합계에서 빠졌어요'))
 console.log('출처·영양정보 품질 분류 테스트 통과')

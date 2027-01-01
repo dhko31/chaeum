@@ -1,3 +1,4 @@
+import { DRINK_CATEGORIES } from './chaeum_core.js'
 import { CAFE_FIELDS, CATALOG_RESEARCH } from './cafeCatalog.js'
 import { NUTRIENT_KEYS, normalizeDrink } from './drinkModel.js'
 import {
@@ -452,6 +453,9 @@ function inCategory(item, category) {
   if (!category || category === 'all') return true
   return category === 'cafe' ? item.kind === 'cafe' : item.category === category
 }
+
+// 제품이 하나도 없는 분류는 버튼을 만들지 않는다. 제품을 넣으면 저절로 나타난다.
+export const CATALOG_CATEGORIES = DRINK_CATEGORIES.filter((id) => PRODUCT_CATALOG.some((item) => item.category === id))
 
 export const CAFE_BRANDS = [...new Set(PRODUCT_CATALOG.filter((item) => item.kind === 'cafe').map((item) => item.brand))]
 

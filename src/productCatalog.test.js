@@ -3,7 +3,7 @@ import { applyDrinkEdit, normalizeDrink, normalizeDrinks } from './drinkModel.js
 import { compareByVolume, compareDrinkNutrients, dailySummary, intakeFromDrink, previewDailySummary } from './chaeum_core.js'
 import { factText } from './nutrientFact.js'
 import {
-  CAFE_BRANDS, CATALOG_RESEARCH, PRODUCT_CATALOG, addCatalogDrink, catalogMetaText, findCatalogDrink, productToDrink, searchCatalog,
+  CAFE_BRANDS, CATALOG_CATEGORIES, CATALOG_RESEARCH, PRODUCT_CATALOG, addCatalogDrink, catalogMetaText, findCatalogDrink, productToDrink, searchCatalog,
 } from './productCatalog.js'
 
 const oldUserDrink = normalizeDrink({
@@ -202,6 +202,9 @@ const volumeBlocked = compareByVolume(productToDrink(soy190), icedLatte, 100)
 assert.strictEqual(volumeBlocked.comparable, false)
 
 assert.ok(searchCatalog(PRODUCT_CATALOG, { query: '스타벅스' }).length >= 5)
+// 빈 분류는 버튼으로 내보내지 않는다.
+assert.ok(CATALOG_CATEGORIES.every((category) => searchCatalog(PRODUCT_CATALOG, { category }).length > 0))
+assert.ok(CATALOG_CATEGORIES.includes('protein') && CATALOG_CATEGORIES.includes('coffee'))
 // 카페 메뉴만 모아 볼 수 있고, 브랜드로 좁힐 수 있다.
 const cafeOnly = searchCatalog(PRODUCT_CATALOG, { category: 'cafe' })
 assert.deepStrictEqual([...new Set(cafeOnly.map((item) => item.brand))], CAFE_BRANDS)

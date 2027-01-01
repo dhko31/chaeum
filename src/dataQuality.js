@@ -44,11 +44,17 @@ export function summarizeQuality(entries) {
   return result
 }
 
+// 합계 옆에 붙이는 짧은 안내. 무엇이 들어갔고 무엇이 빠졌는지만 말하고, 자세한 구성은 펼쳐서 본다.
+export function qualityNotice(quality) {
+  const has = (...kinds) => QUALITY_NUTRIENTS.some(({ key }) => kinds.some((kind) => quality?.[key]?.[kind]?.count > 0))
+  const notes = []
+  if (has('estimated')) notes.push('예시·추정 값이 포함된 합계예요.')
+  if (has('unverified')) notes.push('출처를 확인하지 못한 값이 포함돼 있어요.')
+  if (has('notDetected', 'lessThan', 'missing')) notes.push('정확한 숫자가 없는 성분은 합계에서 빠졌어요.')
+  return notes.join(' ')
+}
+
 export function incompleteQuality(groups) {
   if (!groups) return false
   return ['estimated', 'unverified', 'notDetected', 'lessThan', 'missing'].some((kind) => groups[kind].count > 0)
-}
-
-export function hasProvisionalQuality(quality) {
-  return QUALITY_NUTRIENTS.some(({ key }) => incompleteQuality(quality?.[key]))
 }

@@ -48,6 +48,10 @@ function choiceLabel(drink, portion, side) {
   return `${side} · ${drink.name} · ${amount}`
 }
 
+function intakeLabel(intake, portion) {
+  return intake.drankMl == null ? `${displayAmount(portion)}잔 · 용량 미확인` : `${displayAmount(intake.drankMl)}mL`
+}
+
 function PortionPicker({ drink, portion, onPortion, label, locked, group }) {
   const [custom, setCustom] = useState('')
   const [mlNote, setMlNote] = useState('')
@@ -150,8 +154,7 @@ export default function CompareScreen({ drinks, entries, profile, onRecord, seed
       </header>
 
       <section className="card">
-        <p className="note">내 음료와 공식 카탈로그 제품을 함께 비교할 수 있어요. 실제 섭취량, 표시 제공량, 동일 용량 중 하나를 고르세요. 기록하기 전에는 오늘 기록이나 내 음료 목록이 바뀌지 않습니다.</p>
-        <p className="note">카탈로그 원본은 내 음료에서 수정한 값과 구분합니다. <a href="#catalog">제품 검색에서 고르기</a></p>
+        <p className="note">두 음료를 고르면 바로 아래에 차이가 나와요. <a href="#catalog">제품 검색에서 고르기</a></p>
         <label className="compare-select">첫 번째 음료
           <select value={leftId} onChange={(e) => { setLeftId(e.target.value); setLeftPortion(1) }}>
             {['mine', 'catalog'].map((group) => (
@@ -200,7 +203,6 @@ export default function CompareScreen({ drinks, entries, profile, onRecord, seed
             )}
           </>
         )}
-        <p className="note">지금 비교 기준 · {basisLabel}{basis === 'volume' && volume != null ? ` · ${volume}mL` : ''}</p>
       </section>
 
       {basis === 'volume' && volume == null && (
@@ -214,29 +216,24 @@ export default function CompareScreen({ drinks, entries, profile, onRecord, seed
       {result && (
         <>
           <section className="card">
-            <div className="compare-grid">
-              <PortionPicker key={`left-${leftId}-${basis}`} drink={left} group={leftOption.group} portion={effectiveLeft} onPortion={setLeftPortion} label="첫 번째" locked={locked} />
-              <PortionPicker key={`right-${rightId}-${basis}`} drink={right} group={rightOption.group} portion={effectiveRight} onPortion={setRightPortion} label="두 번째" locked={locked} />
-            </div>
-          </section>
-
-          <section className="card">
             <h2>같은 기준의 차이</h2>
-            <p className="note">{basisLabel}으로 비교합니다. 두 번째에서 첫 번째를 뺀 차이입니다. 미확인 성분은 임의로 계산하지 않습니다.</p>
-            <p className="note">실제 섭취량 {result.nutrients.left.drankMl == null ? '용량 미입력' : `${displayAmount(result.nutrients.left.drankMl)}mL`} · {result.nutrients.right.drankMl == null ? '용량 미입력' : `${displayAmount(result.nutrients.right.drankMl)}mL`}</p>
-            <CompareBars label="단백질" unit="g" kind="protein" leftName={leftDisplay} rightName={rightDisplay}
+            <div className="compare-legend">
+              <p><span>첫 번째</span> <strong>{leftDisplay}</strong> <small>{intakeLabel(result.nutrients.left, effectiveLeft)}</small></p>
+              <p><span>두 번째</span> <strong>{rightDisplay}</strong> <small>{intakeLabel(result.nutrients.right, effectiveRight)}</small></p>
+            </div>
+            <CompareBars label="단백질" unit="g" kind="protein" leftName="첫 번째" rightName="두 번째"
               leftFact={left.nutrientFacts?.proteinG} rightFact={right.nutrientFacts?.proteinG}
               leftValue={result.nutrients.left.proteinG} rightValue={result.nutrients.right.proteinG}
               leftText={nutrientText(left, 'proteinG', 'g', effectiveLeft, result.nutrients.left.proteinG)}
               rightText={nutrientText(right, 'proteinG', 'g', effectiveRight, result.nutrients.right.proteinG)}
               deltaText={deltaText(result.nutrients.protein, 'g', left.nutrientFacts?.proteinG, right.nutrientFacts?.proteinG)} />
-            <CompareBars label="카페인" unit="mg" kind="caffeine" leftName={leftDisplay} rightName={rightDisplay}
+            <CompareBars label="카페인" unit="mg" kind="caffeine" leftName="첫 번째" rightName="두 번째"
               leftFact={left.nutrientFacts?.caffeineMg} rightFact={right.nutrientFacts?.caffeineMg}
               leftValue={result.nutrients.left.caffeineMg} rightValue={result.nutrients.right.caffeineMg}
               leftText={nutrientText(left, 'caffeineMg', 'mg', effectiveLeft, result.nutrients.left.caffeineMg)}
               rightText={nutrientText(right, 'caffeineMg', 'mg', effectiveRight, result.nutrients.right.caffeineMg)}
               deltaText={deltaText(result.nutrients.caffeine, 'mg', left.nutrientFacts?.caffeineMg, right.nutrientFacts?.caffeineMg)} />
-            <CompareBars label="총당류" unit="g" kind="sugar" leftName={leftDisplay} rightName={rightDisplay}
+            <CompareBars label="총당류" unit="g" kind="sugar" leftName="첫 번째" rightName="두 번째"
               leftFact={left.nutrientFacts?.sugarG} rightFact={right.nutrientFacts?.sugarG}
               leftValue={result.nutrients.left.sugarG} rightValue={result.nutrients.right.sugarG}
               leftText={nutrientText(left, 'sugarG', 'g', effectiveLeft, result.nutrients.left.sugarG)}
@@ -245,6 +242,15 @@ export default function CompareScreen({ drinks, entries, profile, onRecord, seed
             {(!result.nutrients.protein.comparable || !result.nutrients.caffeine.comparable || !result.nutrients.sugar.comparable) && (
               <p className="alert">미입력·불검출·미만 표시 항목은 숫자로 바꾸지 않고 차이를 계산하지 않습니다.</p>
             )}
+            <p className="note">{basisLabel} 기준이에요. 차이는 두 번째에서 첫 번째를 뺀 값이에요.</p>
+          </section>
+
+          <section className="card">
+            <h2>{locked ? '두 음료 자세히' : '마실 양 바꾸기'}</h2>
+            <div className="compare-grid">
+              <PortionPicker key={`left-${leftId}-${basis}`} drink={left} group={leftOption.group} portion={effectiveLeft} onPortion={setLeftPortion} label="첫 번째" locked={locked} />
+              <PortionPicker key={`right-${rightId}-${basis}`} drink={right} group={rightOption.group} portion={effectiveRight} onPortion={setRightPortion} label="두 번째" locked={locked} />
+            </div>
           </section>
 
           <section className="card">
@@ -320,6 +326,7 @@ export default function CompareScreen({ drinks, entries, profile, onRecord, seed
               <p className="alert">{right.name}의 당류는 {right.nutrientFacts.sugarG.labeledText}이라 정확한 숫자가 아니어서 예상 합계에 더하지 않아요.</p>
             )}
             <p className="note">라벨에 적힌 당류는 총당류입니다. WHO 유리당 권고는 하루 에너지의 10% 미만이며, 50g은 2,000kcal를 가정한 예시입니다. 사람마다 기준이 달라 이 합계와 바로 비교하지 않아요.</p>
+            <p className="note">카탈로그 원본은 내 음료에서 수정한 값과 구분합니다. 기록하기 전에는 오늘 기록이나 내 음료 목록이 바뀌지 않습니다.</p>
             <p className="note">차이와 예상 합계만 보여 줍니다. 어떤 음료를 마실지는 직접 정하면 됩니다.</p>
             {(leftOption.group === 'catalog' || rightOption.group === 'catalog') && <p className="note">카탈로그 음료를 기록하면 마신 기록만 추가되고, 내 음료에 자동 등록되지는 않습니다.</p>}
             <div className="compare-actions">
