@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { renderToStaticMarkup } from 'react-dom/server'
 import App from '../src/App.jsx'
+import NearbyScreen from '../src/NearbyScreen.jsx'
+import { safeNearbyEndpoint } from '../src/nearbyShops.js'
 import PreviewSheet from '../src/PreviewSheet.jsx'
 import CompareScreen from '../src/CompareScreen.jsx'
 import { PRODUCT_CATALOG, productToDrink } from '../src/productCatalog.js'
@@ -25,8 +27,12 @@ const data = new Map([
 globalThis.localStorage = { getItem: (key) => data.get(key) ?? null, setItem: () => { throw new Error('unexpected write during rendering') } }
 globalThis.window = { location: { hash: '#home' } }
 const routes = [
-  ['#home', '단카당', '마시기 전에, 단카당.', 'brand-lockup', 'brand-art', 'brand-bottles', 'brand/app-icon.png', '오늘 마신 것', '추정·예시', '출처 미확인'],
-  ['#catalog', '카페 메뉴'],
+  ['#home', '단카당', '마시기 전에, 단카당.', 'brand-lockup', 'brand-art', 'brand-bottles', 'brand/app-icon.png', '오늘 마신 것', '추정·예시', '출처 미확인', '근처 카페', '근처 편의점'],
+  ['#catalog', '카페 메뉴', '내 주변 매장'],
+  ['#nearby/cafe', '내 주변 매장', '가까운 카페 찾기', '메가MGC커피', '카카오맵'],
+  ['#nearby/store', '가까운 편의점 찾기', 'CU', '포장 음료 전체 보기'],
+  ['#catalog/cafe/' + encodeURIComponent('스타벅스'), '카페 메뉴', '스타벅스', '검색 결과 10개'],
+  ['#catalog/packaged', '포장 음료', '판매 상품이나 재고를 확인한 목록은 아니에요'],
   ['#drinks', '내 음료', '직접 등록'],
   ['#settings', '설정', '200'],
   ['#scan', '촬영·선택'],
@@ -38,7 +44,13 @@ for (const [hash, ...labels] of routes) {
   const html = renderToStaticMarkup(<App />)
   for (const label of labels) assert.ok(html.includes(label), `${hash} missing ${label}`)
   assert.doesNotMatch(html, /NaN|Infinity/)
+  if (hash === '#catalog/packaged') assert.ok(!html.includes('스타벅스 카페 아메리카노'))
+  if (hash === '#nearby/cafe') assert.equal(html.includes('현재 위치로 찾기'), Boolean(safeNearbyEndpoint(import.meta.env.VITE_NEARBY_API_URL)))
 }
+const connectedNearby = renderToStaticMarkup(<NearbyScreen type="cafe" apiEndpoint="https://example.test/nearby" />)
+assert.ok(connectedNearby.includes('현재 위치로 찾기'))
+assert.ok(connectedNearby.includes('약 100m 단위 위치'))
+assert.ok(!connectedNearby.includes('검색 결과 0곳'))
 const current = dailySummary(entries, profile)
 const expected = previewDailySummary(entries, estimated, 0.5, profile)
 const preview = renderToStaticMarkup(<PreviewSheet drink={estimated} portion={0.5} current={current} expected={expected}
@@ -65,4 +77,4 @@ const recovery = renderToStaticMarkup(<App />)
 assert.ok(recovery.includes('일부 저장값을 읽을 수 없어'))
 assert.ok(recovery.includes('예시 음료'))
 assert.doesNotMatch(recovery, /NaN|Infinity/)
-console.log('7개 hash 화면 + 카탈로그 직접 비교 + 미리보기 + 손상 데이터 정적 렌더 테스트 통과')
+console.log('11개 hash 화면 + 근처 매장 연결 유무 + 카탈로그 직접 비교 + 미리보기 + 손상 데이터 정적 렌더 테스트 통과')

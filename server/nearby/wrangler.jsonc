@@ -1,0 +1,16 @@
+{
+  "name": "dankadang-nearby",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-30",
+  "vars": {
+    "ALLOWED_ORIGINS": "https://dhko31.github.io"
+  },
+  "ratelimits": [
+    {
+      "name": "NEARBY_LIMITER",
+      "namespace_id": "21731",
+      "simple": { "limit": 6, "period": 60 }
+    }
+  ],
+  "observability": { "enabled": false }
+}

@@ -7,6 +7,9 @@ import DrinkScreen from './DrinkScreen.jsx'
 import PreviewSheet from './PreviewSheet.jsx'
 import CompareScreen from './CompareScreen.jsx'
 import CatalogScreen from './CatalogScreen.jsx'
+import NearbyScreen from './NearbyScreen.jsx'
+import { CAFE_BRANDS } from './productCatalog.js'
+import { catalogScopeFromHash, nearbyTypeFromHash } from './nearbyShops.js'
 import ScanScreen from './ScanScreen.jsx'
 import RecapScreen from './RecapScreen.jsx'
 import SettingsScreen from './SettingsScreen.jsx'
@@ -240,11 +243,15 @@ export default function App() {
     )
   }
 
-  if (hash === '#catalog') {
+  const nearbyType = nearbyTypeFromHash(hash)
+  if (nearbyType) return <NearbyScreen key={nearbyType} type={nearbyType} />
+
+  const catalogScope = catalogScopeFromHash(hash, CAFE_BRANDS)
+  if (catalogScope) {
     return (
       <>
         {warning}
-        <CatalogScreen drinks={drinks} onAdd={updateDrinks} onPreview={openPreview}
+        <CatalogScreen key={hash} scope={catalogScope} drinks={drinks} onAdd={updateDrinks} onPreview={openPreview}
           onCompare={(catalogIds) => {
             setCompareSeed({ catalogIds })
             window.location.hash = '#compare'
@@ -303,6 +310,21 @@ export default function App() {
 
         <TodaySummary summary={summary} profile={profile} />
         <QualityDisclosure quality={summary.quality} />
+
+        <section className="card nearby-home">
+          <div className="row">
+            <h2>지금 뭐 마실까?</h2>
+            <a href="#nearby">내 주변 ›</a>
+          </div>
+          <div className="nearby-home-grid">
+            <a href="#nearby/cafe" className="nearby-home-action">
+              <strong>근처 카페</strong><span>매장과 등록 메뉴 찾기</span>
+            </a>
+            <a href="#nearby/store" className="nearby-home-action">
+              <strong>근처 편의점</strong><span>매장과 포장 음료 찾기</span>
+            </a>
+          </div>
+        </section>
 
         <section className="card">
           <h2>내 음료 원탭 추가</h2>
